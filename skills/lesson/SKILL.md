@@ -44,7 +44,10 @@ If the line above is empty or still reads as a literal `$ARGUMENTS` (harnesses o
 It reads the session, git, the PR and the files they point at, and writes
 the one `.html` file (and the `.pdf` when asked). It never posts, pushes,
 commits, resolves threads, edits source, or touches `.gitignore` or
-`.git/info/exclude`.
+`.git/info/exclude`. Once this skill starts, use no Edit or Write tool on
+any file in the repo, not even to fix a bug or a failing test you find:
+the draft lives in `$TMPDIR` and only `write.py` writes the lesson. If the
+user wants a fix too, they ask for it after the lesson.
 
 ## Gather
 
