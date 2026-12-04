@@ -7,6 +7,7 @@ Personal agent skills, packaged as one plugin (`vstack`) for Claude Code, Codex,
 - `autonomous-merge`: run `review` and `babysit` in a capped loop, then merge through a live gate without asking (`/autonomous-merge <pr> no-merge` to stop at ready; Bitbucket PRs are handed back for you to merge), hands back anything that needs you
 - `babysit`: watch a PR until it's green and approved, fixing and replying as needed (`/babysit <pr> merge` or "and merge when green" to merge; `--merge` also works)
 - `html-plan`: write an implementation plan as one interactive HTML page
+- `lesson`: turn the session you just had into a short offline HTML lesson (what changed, why, how it works, and what the PR review taught); print it to PDF from the browser (`/lesson 42 pdf` also tries a local Chrome)
 - `pr-writing`: open PRs, write their descriptions, reply to reviewers and post PR comments in text that reads like a person wrote it. Descriptions summarise what changed and why without spec-level detail, with a small Mermaid sketch only when a complex change's shape matters. Replies give the answer first, short, no "good catch" or "you're absolutely right", and the same plain, polite answer to a rude comment as to a polite one (`/pr-writing 14`, `/pr-writing 14 description`, or "draft a reply to dave" to post nothing)
 - `remove-comments`: delete comment noise from a change and check that no code changed
 - `review`: read-only multi-lens code review of a PR, branch or path
@@ -36,6 +37,8 @@ Each skill has eval cases that run the same prompt twice, once with vstack insta
 | `babysit` | 7 | 73% | 96% | +23 pts |
 | `review` | 4 | 51% | 71% | +20 pts |
 | `remove-comments` | 2 | 89% | 93% | +4 pts |
+
+Not in this run yet: `lesson` (7 cases). Run them and regenerate this section (see [Evals](docs/contributing.md#evals)).
 
 <sub>26 eval cases, 1 run per arm, Claude Code 2.1.322, 2026-11-13. Score: share of a case's graders passed.</sub>
 <!-- evals:end -->
