@@ -55,6 +55,8 @@ def _mkdir(name, parent_fd=None):
         pass
     except OSError as e:
         shown = name if parent_fd is None else os.path.basename(name)
+        if e.errno in (errno.EROFS, errno.EPERM, errno.EACCES):
+            raise Error(f"can't create {shown}: {e.strerror}")
         _refuse(shown, e)
 
 
@@ -64,6 +66,34 @@ def _open_dir(name, shown, parent_fd=None):
         return os.open(name, DIR_FLAGS, **kw)
     except OSError as e:
         _refuse(shown, e)
+
+
+def _gitignore(dir_fd):
+    try:
+        gfd = os.open(".gitignore", os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=dir_fd)
+        with os.fdopen(gfd, "w") as f:
+            f.write("*\n")
+        return
+    except FileExistsError:
+        pass
+    except OSError as e:
+        if e.errno in (errno.ELOOP, errno.EMLINK):
+            raise Error("refusing: .vstack/.gitignore is a symlink or not a regular file")
+        raise
+    try:
+        gfd = os.open(".gitignore", os.O_RDONLY | os.O_NOFOLLOW, dir_fd=dir_fd)
+    except OSError as e:
+        if e.errno in (errno.ELOOP, errno.EMLINK):
+            raise Error("refusing: .vstack/.gitignore is a symlink or not a regular file")
+        raise
+    try:
+        if not stat.S_ISREG(os.fstat(gfd).st_mode):
+            raise Error("refusing: .vstack/.gitignore is a symlink or not a regular file")
+        data = os.read(gfd, 65536)
+    finally:
+        os.close(gfd)
+    if b"*" not in data:
+        raise Error(".vstack/.gitignore must contain *")
 
 
 def ensure(top=None, subdir=None):
@@ -86,12 +116,7 @@ def ensure(top=None, subdir=None):
             pass
     fd = _open_dir(vstack, vstack)
     try:
-        try:
-            gfd = os.open(".gitignore", os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=fd)
-            with os.fdopen(gfd, "w") as f:
-                f.write("*\n")
-        except FileExistsError:
-            pass
+        _gitignore(fd)
         path = vstack
         if subdir is not None:
             shown = os.path.join(vstack, subdir)

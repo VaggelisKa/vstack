@@ -293,8 +293,10 @@ One round = one push. **At most 3 rounds.**
    the round's diff adds comments, run it on the PR branch scoped to the lines
    the PR added (its PR scope, no new checkout) after the diff review and
    before the commit. Keep its report out of PR replies. Skip it otherwise.
-4. Commit once and push once (`git push`, never `--force`). After any `git push`
-   error output, compare `git ls-remote origin <branch>` with `HEAD`: if they
+4. Commit once and push once (`git push`, never `--force`). If the push
+   stderr matches `git-readonly` (`update_ref failed` or `cannot lock ref
+   refs/remotes/` together with `Read-only file system` or `Operation not
+   permitted`), compare `git ls-remote origin <branch>` with `HEAD`: if they
    match, the push landed — record it with `coordination.py pushed` and report
    `git-readonly` as in [references/sandbox.md](references/sandbox.md); never
    push again. If the push was sandbox-blocked and did not land, stop as that

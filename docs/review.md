@@ -64,8 +64,8 @@
   truncated, fenced and prose-wrapped JSON, schema and range failures, wrong
   or missing sentinels and ids, manifest gaps, injected text (never echoed),
   1 MB inputs, a ui-live skip, file names with form feeds or U+2028, and an
-  internal error (exit 4, treated as `retry`).   The whole suite is 174 tests;
-  4 of them skip when run as root, since root ignores file permissions.
+  internal error (exit 4, treated as `retry`). The whole suite is 164 tests;
+  5 of them skip when run as root, since root ignores file permissions.
 - Without `--out`, the report now goes to `.vstack/reports/` at the worktree
   root, next to the result file, ignored by its own `.gitignore`, so a later
   `git add .` can't commit it. The live run above used `--out`; the default

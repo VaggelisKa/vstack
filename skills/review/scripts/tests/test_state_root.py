@@ -56,6 +56,7 @@ class StateRoot(unittest.TestCase):
         self.assertEqual(git(self.repo, "status", "--porcelain"), b"")
         r = git(self.repo, "check-ignore", ".vstack/x", check=False)
         self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.ok(), path)
 
     def test_subdir_created(self):
         path = self.ok("reports")
@@ -69,6 +70,32 @@ class StateRoot(unittest.TestCase):
         self.assertEqual(path, vstack)
         with open(os.path.join(vstack, ".gitignore")) as f:
             self.assertEqual(f.read(), "*\n")
+
+    def test_existing_gitignore_must_contain_star(self):
+        vstack = vstack_dir(self.repo)
+        os.mkdir(vstack, 0o700)
+        with open(os.path.join(vstack, ".gitignore"), "w") as f:
+            f.write("foo\n")
+        r = cli(cwd=self.repo)
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertIn(".gitignore", r.stderr)
+
+    def test_refuses_symlinked_gitignore(self):
+        vstack = vstack_dir(self.repo)
+        os.mkdir(vstack, 0o700)
+        os.symlink(tmpdir(self) / "gi", os.path.join(vstack, ".gitignore"))
+        r = cli(cwd=self.repo)
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertIn("refusing", r.stderr)
+
+    def test_cannot_create_on_unwritable_worktree(self):
+        if os.geteuid() == 0:
+            self.skipTest("running as root")
+        os.chmod(self.repo, 0o555)
+        self.addCleanup(os.chmod, self.repo, stat.S_IRWXU)
+        r = cli(cwd=self.repo)
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertIn("can't create", r.stderr)
 
     def test_git_dir_read_only(self):
         gitdir, before = git_dir_readonly(self, self.repo)

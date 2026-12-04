@@ -18,8 +18,8 @@ auth and branch-protection errors.
 
 | Class | Match (any one) |
 |---|---|
-| `git-readonly` | A path under `git rev-parse --git-dir` or `--git-common-dir` **and** `Read-only file system` (Linux) or `Operation not permitted` (macOS Seatbelt) |
-| `network-blocked` | `error connecting to api.github.com`, `Could not resolve host`, `Network is unreachable`, `Failed to connect to` |
+| `git-readonly` | A path under `git rev-parse --git-dir` or `--git-common-dir` (Git may print a relative `.git/...` path) **and** `Read-only file system` (Linux) or `Operation not permitted` (macOS Seatbelt) |
+| `network-blocked` | `error connecting to` (any host), `Could not resolve host`, `Network is unreachable`, `Failed to connect to` |
 
 Babysit's first git write is `gh pr checkout` in Setup step 3, and its first
 network call is `gh pr view` in step 1. A blocked sandbox stops the run
@@ -40,10 +40,14 @@ before any fix round.
 
 ## Push is the exception
 
-After any `git push` error output, compare `git ls-remote origin <branch>`
-with `HEAD`. If they match, the push landed. Record it with
-`coordination.py pushed --pr N --sha HEAD`, then report `git-readonly` (the
-tracking ref is stale). Never push again.
+A successful `git push` still writes `To <remote>...` on stderr, so do not
+treat every push stderr as a sandbox block. Apply this only when stderr
+matches `git-readonly`: `update_ref failed` or `cannot lock ref
+refs/remotes/` together with `Read-only file system` or `Operation not
+permitted`. Then compare `git ls-remote origin <branch>` with `HEAD`. If
+they match, the push landed. Record it with `coordination.py pushed --pr N
+--sha HEAD`, then report `git-readonly` (the tracking ref is stale). Never
+push again.
 
 ## Stop message
 

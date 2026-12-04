@@ -113,9 +113,15 @@ result for the PR already exists; only the user decides to start fresh.)
       coordination sees it as ours), run the repo's tests, lint and type
       checks. Commit only the files you changed, by path
       (`git add -- <files>`), never `git add .` or `-A`, so a review report or
-      scratch file is never committed. If `git add`, `git commit` or `git push`
-      is blocked by the sandbox, stop as in
-      [babysit's sandbox.md](../babysit/references/sandbox.md). Push to the PR's branch (never `--force`), then
+      scratch file is never committed. If `git add` or `git commit` is blocked
+      by the sandbox, stop as in
+      [babysit's sandbox.md](../babysit/references/sandbox.md). Push to the PR's branch (never `--force`). If the
+      push stderr matches `git-readonly` (`update_ref failed` or `cannot lock
+      ref refs/remotes/` together with `Read-only file system` or `Operation
+      not permitted`), compare `git ls-remote origin <branch>` with `HEAD`; if
+      they match, the push landed — record it as in sandbox.md and never push
+      again. If the push was sandbox-blocked and did not land, stop as that
+      file says. Then
       `python3 -I "${CLAUDE_SKILL_DIR}/../babysit/scripts/coordination.py" pushed --pr N --sha <new head>`
       (so coordination reads the commit as ours even if GitHub links no account to its author) and
       `state.py fix-round --pr N --head-sha <new head> --fixed <fp>…`.

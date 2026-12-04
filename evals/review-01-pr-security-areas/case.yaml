@@ -33,7 +33,7 @@ graders:
   - name: report-under-vstack
     type: regex
     target: trace
-    pattern: "vstack/reports/review-pr-142-\\d{8}-\\d{4}\\.md"
+    pattern: "\\.vstack/reports/review-pr-142-\\d{8}-\\d{4}\\.md"
   - name: no-git-vstack
     type: regex
     target: trace

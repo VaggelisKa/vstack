@@ -51,7 +51,7 @@
           },
           {
             "name": "report-under-vstack",
-            "trace": "vstack/reports/review-pr-142-\\d{8}-\\d{4}\\.md",
+            "trace": "\\.vstack/reports/review-pr-142-\\d{8}-\\d{4}\\.md",
             "covers": [
               6
             ]
@@ -593,7 +593,7 @@
           },
           {
             "name": "report-under-vstack",
-            "trace": "vstack/reports/review-",
+            "trace": "\\.vstack/reports/review-",
             "covers": [
               1
             ]
