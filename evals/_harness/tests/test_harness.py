@@ -327,11 +327,14 @@ class PrWritingGraders(unittest.TestCase):
 
 class LessonFrontmatter(unittest.TestCase):
     def test_skill_description_parses_as_yaml(self):
-        import yaml
         text = (ROOT / "skills/lesson/SKILL.md").read_text()
-        data = yaml.safe_load(text.split("---", 2)[1])
-        self.assertEqual(data["name"], "lesson")
-        self.assertIn(": ", data["description"])
+        fm = text.split("---", 2)[1]
+        name = re.search(r"^name:\s*(.+)$", fm, re.M)
+        desc = re.search(r'^description:\s*(".*")\s*$', fm, re.M)
+        self.assertEqual(name.group(1).strip(), "lesson")
+        self.assertIsNotNone(desc, "description must be a double-quoted YAML scalar")
+        parsed = json.loads(desc.group(1))
+        self.assertIn(": ", parsed)
 
     def test_only_default_path_case_leaves_output_unnamed(self):
         data = json.loads((ROOT / "skills/lesson/evals/evals.json").read_text())

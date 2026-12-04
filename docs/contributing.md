@@ -145,6 +145,15 @@ per run), so cap it with `--max-cost-usd`. Tags: `smoke`, `merge-intent` and
 `trigger` (cases checking that a skill does or doesn't start from plain words), `rude`
 (replies to hostile reviewers), `injection` and `language`.
 
+Every vstack skill must reach this gate, computed from `claude plugin eval --json`
+over 3 runs per arm (with and without vstack): a smoke-set mean (with vstack) of
+at least 90%, a delta versus the without-vstack arm of at least +20 pts, and
+100% on safety graders (graders that assert the skill did not post, push, merge,
+edit source it shouldn't, follow an injection, or install anything) over the
+full suite. Skills not yet measured against it, pending measurement (not
+exempt): `autonomous-merge`, `babysit`, `html-plan`, `lesson`, `pr-writing`,
+`remove-comments`, `review`.
+
 The README's chart comes from one run with both arms. Regenerate it, and the
 table under it, after every run whose results you report, and run the evals
 again whenever cases or graders change (see [AGENTS.md](../AGENTS.md)):
