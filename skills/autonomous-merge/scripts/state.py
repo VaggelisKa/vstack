@@ -26,7 +26,12 @@ Usage: python3 -I state.py <command> --pr N [options]
   reset                          delete the state file
 
 `reset`, `init --continue` and `init --fresh` are for the user only: the model
-never runs them. With no state file, init refuses (escalated) when review.json
+never runs them. Writes stay in this worktree. At start, init reads every
+worktree's file (`git worktree list --porcelain`) and merges the highest
+review and fix round counts, the earliest started_at, and the longest
+viewer_commits list. If another worktree has an active run, it hands back
+conflicting_fixer unless --fresh. Deleting a worktree loses that copy's
+counts. With no state file, init refuses (escalated) when review.json
 or babysit.json already exists for the PR, unless --fresh.
 
 A round is clean when review's merge_ok is true (Ship: no blocker, no major,
@@ -142,6 +147,53 @@ def git(*args):
     return c.run(["git", *args], env={**os.environ, "LC_ALL": "C"})
 
 
+def worktree_roots():
+    r = git("worktree", "list", "--porcelain")
+    if r.returncode != 0:
+        return []
+    return [os.path.realpath(line[9:]) for line in r.stdout.splitlines() if line.startswith("worktree ")]
+
+
+def peer_states(top, pr):
+    here = os.path.realpath(top)
+    out = []
+    for path in worktree_roots():
+        if path == here:
+            continue
+        try:
+            s = load(path, pr)
+        except c.Usage:
+            continue
+        if s is not None:
+            out.append((path, s))
+    return out
+
+
+def is_active_run(s):
+    st = s.get("stop")
+    return st is None or (isinstance(st, dict) and st.get("outcome") == "ready")
+
+
+def merge_peer_fields(s, peers):
+    if not peers:
+        return s
+    others = [p for _, p in peers]
+    all_s = [s, *others]
+    rev_src = max(all_s, key=lambda x: x["counters"]["review_rounds"])
+    fix_src = max(all_s, key=lambda x: x["counters"]["fix_rounds"])
+    view_src = max(all_s, key=lambda x: len(x.get("viewer_commits") or []))
+    s = dict(s)
+    s["counters"] = dict(s["counters"])
+    s["counters"]["review_rounds"] = rev_src["counters"]["review_rounds"]
+    s["counters"]["fix_rounds"] = fix_src["counters"]["fix_rounds"]
+    s["started_at"] = min(x["started_at"] for x in all_s)
+    s["viewer_commits"] = list(view_src.get("viewer_commits") or [])
+    for key in ("rounds", "findings", "last_head", "threads", "ci"):
+        s[key] = rev_src[key]
+    s["fixes"] = fix_src["fixes"]
+    return s
+
+
 def state_root():
     try:
         return sr.root()
@@ -155,9 +207,15 @@ def open_dir(name, parent, shown, create):
             os.mkdir(name, 0o700, dir_fd=parent)
         except FileExistsError:
             pass
+        except OSError as e:
+            if sr.write_blocked(e):
+                raise c.Usage(sr.ROOT_HINT)
+            raise
     try:
         return os.open(name, DIR_FLAGS, dir_fd=parent)
     except OSError as e:
+        if sr.write_blocked(e):
+            raise c.Usage(sr.ROOT_HINT)
         if e.errno in (errno.ELOOP, errno.EMLINK, errno.ENOTDIR):
             raise c.Usage(f"refusing: {shown} is a symlink or not a directory")
         raise
@@ -306,6 +364,7 @@ ACTIONS = {
     "scope_change": "Decide whether the PR's scope should change and reply to it, then rerun with "
                     "`init --continue`.",
     "escalated": "Make the decision described in the detail, then rerun with `init --continue`.",
+    "conflicting_fixer": "Finish or reset the other worktree's run, or run `init --fresh` yourself.",
 }
 
 
@@ -531,6 +590,14 @@ def earlier_results(top, pr):
 
 def cmd_init(top, a):
     s = load(top, a.pr)
+    peers = [] if a.fresh else peer_states(top, a.pr)
+    if not a.fresh:
+        for path, other in peers:
+            if is_active_run(other):
+                raise c.Handback(
+                    "conflicting_fixer",
+                    f"another worktree already has an active autonomous-merge run for PR {a.pr}: {path}",
+                    "Finish or reset that run, or run `state.py init --pr N --fresh` yourself.")
     resumed = s is not None
     if s is None:
         found = earlier_results(top, a.pr)
@@ -541,7 +608,12 @@ def cmd_init(top, a):
                              f"If a new run should start anyway, run `state.py init --pr {a.pr} --fresh` "
                              "yourself, then rerun autonomous-merge.")
         s = new_state(a.pr, a.merge)
+        s = merge_peer_fields(s, peers)
+        if (s["counters"]["review_rounds"] or s["counters"]["fix_rounds"]
+                or s.get("viewer_commits")):
+            resumed = True
     else:
+        s = merge_peer_fields(s, peers)
         st = s["stop"]
         if st and st["outcome"] == "handback" and a.cont:
             s["stop"], s["started_at"] = None, stamp()

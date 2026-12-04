@@ -41,7 +41,8 @@ It edits comments in working-tree files, then runs checks. It never stages,
 commits, pushes, stashes, comments on a PR or opens one. The only git write
 is `gh pr checkout` for a PR target, and only after `precheck` passes. If
 checkout or `git fetch` is blocked by the sandbox, stop as in
-[babysit's sandbox.md](../babysit/references/sandbox.md). Output the
+[babysit's sandbox.md](../babysit/references/sandbox.md). Start at the
+repo or worktree root; do not `cd`. Output the
 report and leave committing to the user or the calling flow.
 
 ## The rule

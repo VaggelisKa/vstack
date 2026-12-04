@@ -95,7 +95,7 @@ class StateRoot(unittest.TestCase):
         self.addCleanup(os.chmod, self.repo, stat.S_IRWXU)
         r = cli(cwd=self.repo)
         self.assertEqual(r.returncode, 2, r.stderr)
-        self.assertIn("can't create", r.stderr)
+        self.assertIn("start the agent at the repo or worktree root", r.stderr)
 
     def test_git_dir_read_only(self):
         gitdir, before = git_dir_readonly(self, self.repo)

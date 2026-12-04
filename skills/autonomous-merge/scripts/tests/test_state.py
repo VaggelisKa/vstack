@@ -19,7 +19,7 @@ import pathlib
 import unittest
 
 from helpers import (BABYSIT_WRITER, GIT_ENV, REVIEW_WRITER, SCRIPTS, SHIP, Stubs, babysit, commit_all, finding,
-                     gh_rule, git_dir_readonly, pr_repo, review, run, snapshot_tree, tmpdir, write_result)
+                     gh_rule, git, git_dir_readonly, pr_repo, review, run, snapshot_tree, tmpdir, write_result)
 
 spec = importlib.util.spec_from_file_location("am_state", SCRIPTS / "state.py")
 state = importlib.util.module_from_spec(spec)
@@ -597,6 +597,87 @@ class State(unittest.TestCase):
         self.assertEqual(data["outcome"], "ok")
         self.assertTrue(os.path.isfile(self.path))
         self.assertEqual(snapshot_tree(gitdir), before)
+
+    def add_worktree(self):
+        wt = tmpdir(self) / "wt"
+        git(self.repo, "worktree", "add", "--detach", "-q", str(wt), "HEAD")
+        return os.path.realpath(wt)
+
+    def test_init_merges_other_worktree_counts(self):
+        self.st("init")
+        self.rereviewed(review(MAJOR), 1)
+        early = "2026-01-01T00:00:00Z"
+        shas = ["a" * 40, "b" * 40, "c" * 40]
+        self.edit(lambda s: s.update(started_at=early, viewer_commits=shas))
+        self.st("stop", "--outcome", "handback", "--reason", "escalated", "--detail", "pause")
+        wt = self.add_worktree()
+        data = self.st("init", cwd=wt)
+        self.assertEqual(data["outcome"], "ok")
+        self.assertTrue(data["resumed"])
+        self.assertEqual(data["review_rounds"], 1)
+        self.assertEqual(data["started_at"], early)
+        self.assertEqual(data["viewer_commits"], 3)
+        peer = os.path.join(wt, ".vstack", "42", "autonomous-merge.json")
+        with open(peer) as f:
+            saved = json.load(f)
+        self.assertEqual(saved["counters"]["review_rounds"], 1)
+        self.assertEqual(len(saved["rounds"]), 1)
+        self.assertEqual(saved["viewer_commits"], shas)
+
+    def test_init_hands_back_when_another_worktree_is_active(self):
+        self.st("init")
+        wt = self.add_worktree()
+        data = self.st("init", cwd=wt, code=5)
+        self.assertEqual((data["outcome"], data["reason"]), ("handback", "conflicting_fixer"))
+        self.assertIn("active autonomous-merge run", data["detail"])
+        self.assertFalse(os.path.exists(os.path.join(wt, ".vstack", "42", "autonomous-merge.json")))
+
+    def test_init_hands_back_when_another_worktree_is_ready(self):
+        self.st("init")
+        self.st("stop", "--outcome", "ready")
+        wt = self.add_worktree()
+        data = self.st("init", cwd=wt, code=5)
+        self.assertEqual((data["outcome"], data["reason"]), ("handback", "conflicting_fixer"))
+
+    def test_init_fresh_ignores_another_worktree(self):
+        self.st("init")
+        self.rereviewed(review(MAJOR), 1)
+        wt = self.add_worktree()
+        data = self.st("init", "--fresh", cwd=wt)
+        self.assertEqual(data["outcome"], "ok")
+        self.assertFalse(data["resumed"])
+        self.assertEqual(data["review_rounds"], 0)
+        self.assertEqual(data["viewer_commits"], 0)
+
+
+class MergePeerFields(unittest.TestCase):
+    def test_picks_highest_rounds_earliest_start_longest_viewers(self):
+        local = state.new_state(7, True)
+        local["started_at"] = "2026-02-01T00:00:00Z"
+        local["counters"] = {"review_rounds": 1, "fix_rounds": 0}
+        local["rounds"] = [{"round": 1}]
+        local["viewer_commits"] = ["a" * 40]
+        peer = state.new_state(7, True)
+        peer["started_at"] = "2026-01-01T00:00:00Z"
+        peer["counters"] = {"review_rounds": 2, "fix_rounds": 3}
+        peer["rounds"] = [{"round": 1}, {"round": 2}]
+        peer["fixes"] = [{"source": "review"}]
+        peer["findings"] = [{"fingerprint": "x"}]
+        peer["last_head"] = "d" * 40
+        peer["viewer_commits"] = ["a" * 40, "b" * 40, "c" * 40]
+        out = state.merge_peer_fields(local, [("/other", peer)])
+        self.assertEqual(out["counters"], {"review_rounds": 2, "fix_rounds": 3})
+        self.assertEqual(out["started_at"], "2026-01-01T00:00:00Z")
+        self.assertEqual(out["viewer_commits"], peer["viewer_commits"])
+        self.assertEqual(out["rounds"], peer["rounds"])
+        self.assertEqual(out["fixes"], peer["fixes"])
+        self.assertEqual(out["findings"], peer["findings"])
+        self.assertEqual(out["last_head"], "d" * 40)
+        self.assertEqual(local["counters"]["review_rounds"], 1)
+
+    def test_no_peers_returns_the_same(self):
+        s = state.new_state(7, False)
+        self.assertIs(state.merge_peer_fields(s, []), s)
 
 
 if __name__ == "__main__":

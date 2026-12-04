@@ -60,7 +60,7 @@ codex plugin add vstack@vaggeliska
 
 Use `$<skill>`. Update with `codex plugin marketplace upgrade vaggeliska`, remove with `codex plugin remove vstack@vaggeliska`.
 
-On Codex's default `workspace-write` sandbox, `babysit`, `autonomous-merge` and PR-scope `review` need `network_access = true` (for `gh` and `git fetch`/`push`) and a writable `.git` (per-command approval, or `writable_roots` for the main checkout's `.git`; a linked worktree stays read-only even then). Non-PR `review` does not: state and reports go to `.vstack/`. If a command is blocked, the skill stops with that named fix after one approved retry; see `skills/babysit/references/sandbox.md`.
+On Codex's default `workspace-write` sandbox, `babysit`, `autonomous-merge` and PR-scope `review` need `network_access = true` (for `gh` and `git fetch`/`push`) and a writable `.git` (per-command approval, or `writable_roots` for the main checkout's `.git`; a linked worktree stays read-only even then). Non-PR `review` does not: state and reports go to `.vstack/`. Start the agent at the repo or worktree root; do not `cd` from a subdirectory. If the first `.vstack` write is read-only, the skill stops with `start the agent at the repo or worktree root`. Report `network-blocked` only when `CODEX_SANDBOX_NETWORK_DISABLED` is `1`; otherwise a connect failure is offline or GitHub unreachable (raw error, retry, no sandbox fix). If a command is blocked, the skill stops with that named fix after one approved retry; see `skills/babysit/references/sandbox.md`.
 
 ### GitHub Copilot
 

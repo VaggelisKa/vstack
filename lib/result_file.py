@@ -253,9 +253,15 @@ def open_dir(name, parent, shown):
         os.mkdir(name, 0o700, dir_fd=parent)
     except FileExistsError:
         pass
+    except OSError as e:
+        if sr.write_blocked(e):
+            raise Usage(sr.ROOT_HINT)
+        raise
     try:
         return os.open(name, DIR_FLAGS, dir_fd=parent)
     except OSError as e:
+        if sr.write_blocked(e):
+            raise Usage(sr.ROOT_HINT)
         if e.errno in (errno.ELOOP, errno.EMLINK, errno.ENOTDIR):
             raise Usage(f"refusing: {shown} is a symlink or not a directory")
         raise

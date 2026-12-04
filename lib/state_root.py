@@ -14,10 +14,15 @@ import subprocess
 import sys
 
 DIR_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+ROOT_HINT = "start the agent at the repo or worktree root"
 
 
 class Error(Exception):
     pass
+
+
+def write_blocked(e):
+    return isinstance(e, OSError) and e.errno in (errno.EROFS, errno.EPERM, errno.EACCES)
 
 
 def run_git(*args):
@@ -55,8 +60,8 @@ def _mkdir(name, parent_fd=None):
         pass
     except OSError as e:
         shown = name if parent_fd is None else os.path.basename(name)
-        if e.errno in (errno.EROFS, errno.EPERM, errno.EACCES):
-            raise Error(f"can't create {shown}: {e.strerror}")
+        if write_blocked(e):
+            raise Error(ROOT_HINT)
         _refuse(shown, e)
 
 
@@ -65,6 +70,8 @@ def _open_dir(name, shown, parent_fd=None):
         kw = {} if parent_fd is None else {"dir_fd": parent_fd}
         return os.open(name, DIR_FLAGS, **kw)
     except OSError as e:
+        if write_blocked(e):
+            raise Error(ROOT_HINT)
         _refuse(shown, e)
 
 

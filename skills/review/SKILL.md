@@ -53,7 +53,9 @@ The reference files write the same path the same way.
 
 The only things you write in the repo are the report (step 6) and a PR's
 result file (step 7), both under `.vstack/` unless `--out` says
-otherwise, and one session folder. Run from the repo,
+otherwise, and one session folder. Start at the repo or worktree root;
+do not `cd`. If the first `.vstack` write is read-only, stop with
+`start the agent at the repo or worktree root`. Run from the repo,
 `SESSION=$(python3 -I "${CLAUDE_SKILL_DIR}/scripts/session.py" new)` creates
 `.review-session-<hex>` (mode 0700) at the repo root with a `.gitignore` of
 `*`, so it ignores itself and no tracked file, `.git/info/exclude` or

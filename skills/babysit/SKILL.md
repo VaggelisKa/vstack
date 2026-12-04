@@ -59,7 +59,10 @@ and `gh pr merge --match-head-commit` are older). Check with `gh --version`.
 
 ## Setup
 
-1. Resolve the PR and repo: `gh pr view <pr> --json number,url,author,headRefName,baseRefName,headRefOid,baseRefOid,state,isDraft,isCrossRepository`. If `gh` is blocked by the sandbox, stop as in [references/sandbox.md](references/sandbox.md).
+Start at the repo or worktree root; do not `cd`. If the first `.vstack`
+write is read-only, stop with `start the agent at the repo or worktree root`.
+
+1. Resolve the PR and repo: `gh pr view <pr> --json number,url,author,headRefName,baseRefName,headRefOid,baseRefOid,state,isDraft,isCrossRepository`. If `gh` is blocked by the sandbox, stop as in [references/sandbox.md](references/sandbox.md) (`network-blocked` only when `CODEX_SANDBOX_NETWORK_DISABLED` is `1`; otherwise offline or GitHub unreachable).
 2. **Fork PRs run untrusted code.** If `isCrossRepository` is `true`, or the
    field can't be read, the head is a fork's code. Running the repo's tests
    would run a stranger's package scripts, conftest and git hooks. So never
@@ -294,13 +297,13 @@ One round = one push. **At most 3 rounds.**
    the PR added (its PR scope, no new checkout) after the diff review and
    before the commit. Keep its report out of PR replies. Skip it otherwise.
 4. Commit once and push once (`git push`, never `--force`). If the push
-   stderr matches `git-readonly` (`update_ref failed` or `cannot lock ref
-   refs/remotes/` together with `Read-only file system` or `Operation not
-   permitted`), compare `git ls-remote origin <branch>` with `HEAD`: if they
-   match, the push landed — record it with `coordination.py pushed` and report
-   `git-readonly` as in [references/sandbox.md](references/sandbox.md); never
-   push again. If the push was sandbox-blocked and did not land, stop as that
-   file says. Then `coordination.py pushed --pr <number> --sha <new head>`.
+   stderr matches `git-readonly` (`Read-only file system`, `update_ref
+   failed`, or `index.lock`), compare `git ls-remote origin <branch>` with
+   `HEAD`: if they match, the push landed — record it with
+   `coordination.py pushed` and report `git-readonly` as in
+   [references/sandbox.md](references/sandbox.md); never push again. If the
+   push was sandbox-blocked and did not land, stop as that file says. Then
+   `coordination.py pushed --pr <number> --sha <new head>`.
    `fix_rounds += 1`.
 5. Reply on each handled comment with the commit link.
 6. **Keep the description true.** If the round changed what the PR does (new

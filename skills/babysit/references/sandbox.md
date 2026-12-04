@@ -7,7 +7,15 @@ writable; that does not make `git commit`, `git fetch`, `git push` or `gh`
 work. When a command is blocked, stop. Never skip the step, never work
 around it (no `config.toml` edit, no `danger-full-access` unless the user
 chose that, no `chmod`, no `GIT_DIR` elsewhere, no clone elsewhere, no
-`--no-verify`, no switching to the API to push).
+`--no-verify`, no switching to the API to push). Do not `cd` to the
+toplevel as a workaround.
+
+## Start at the worktree root
+
+Start the agent at the repo or worktree root. From a subdirectory, a
+cwd-scoped sandbox may not cover the toplevel. If the first `.vstack`
+write is read-only, stop with `start the agent at the repo or worktree
+root`. Do not `cd`.
 
 ## Detect
 
@@ -19,7 +27,11 @@ auth and branch-protection errors.
 | Class | Match (any one) |
 |---|---|
 | `git-readonly` | A path under `git rev-parse --git-dir` or `--git-common-dir` (Git may print a relative `.git/...` path) **and** `Read-only file system` (Linux) or `Operation not permitted` (macOS Seatbelt) |
-| `network-blocked` | `error connecting to` (any host), `Could not resolve host`, `Network is unreachable`, `Failed to connect to` |
+| `network-blocked` | `CODEX_SANDBOX_NETWORK_DISABLED` is `1` **and** (`error connecting to` (any host), `Could not resolve host`, `Network is unreachable`, `Failed to connect to`) |
+
+If stderr looks like a connect failure but `CODEX_SANDBOX_NETWORK_DISABLED`
+is not `1`, it is **offline or GitHub unreachable**: print the raw error,
+retry the command once, and do not suggest a sandbox fix.
 
 Babysit's first git write is `gh pr checkout` in Setup step 3, and its first
 network call is `gh pr view` in step 1. A blocked sandbox stops the run
@@ -29,7 +41,8 @@ before any fix round.
 
 1. Run the command normally (one command, never a compound command or a
    script).
-2. If stderr matches a class above, request the harness's own per-command
+2. If stderr matches `git-readonly`, or `network-blocked` with
+   `CODEX_SANDBOX_NETWORK_DISABLED=1`, request the harness's own per-command
    escalation **once**, with a justification naming the class. Codex:
    `sandbox_permissions: "require_escalated"`. Other harnesses: their own
    escalation prompt. Never request it for a second try, and never loop.
@@ -41,13 +54,12 @@ before any fix round.
 ## Push is the exception
 
 A successful `git push` still writes `To <remote>...` on stderr, so do not
-treat every push stderr as a sandbox block. Apply this only when stderr
-matches `git-readonly`: `update_ref failed` or `cannot lock ref
-refs/remotes/` together with `Read-only file system` or `Operation not
-permitted`. Then compare `git ls-remote origin <branch>` with `HEAD`. If
-they match, the push landed. Record it with `coordination.py pushed --pr N
---sha HEAD`, then report `git-readonly` (the tracking ref is stale). Never
-push again.
+treat every push stderr as a sandbox block. The push rule fires only when
+stderr matches `git-readonly`: `Read-only file system`, `update_ref failed`,
+or `index.lock`. Then confirm the push landed with `git ls-remote origin
+<branch>` compared to `HEAD`. If they match, the push landed. Record it
+with `coordination.py pushed --pr N --sha HEAD`, then report `git-readonly`
+(the tracking ref is stale). Never push again.
 
 ## Stop message
 
