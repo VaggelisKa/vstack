@@ -1,5 +1,5 @@
 """autonomous-merge's run state for one PR, in
-<git-common-dir>/vstack/<pr>/autonomous-merge.json, with the caps and the
+.vstack/<pr>/autonomous-merge.json at the current worktree's toplevel, with the caps and the
 oscillation guard enforced here rather than left to the model.
 
 Usage: python3 -I state.py <command> --pr N [options]
@@ -88,6 +88,11 @@ _spec = importlib.util.spec_from_file_location(
     "vstack_am_common", os.path.join(os.path.dirname(os.path.abspath(__file__)), "common.py"))
 c = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(c)
+_sr_spec = importlib.util.spec_from_file_location(
+    "vstack_state_root", os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                     "..", "..", "..", "lib", "state_root.py"))
+sr = importlib.util.module_from_spec(_sr_spec)
+_sr_spec.loader.exec_module(sr)
 
 SKILL = "autonomous-merge"
 SCHEMA_VERSION = 1
@@ -137,12 +142,11 @@ def git(*args):
     return c.run(["git", *args], env={**os.environ, "LC_ALL": "C"})
 
 
-def common_dir():
-    r = git("rev-parse", "--git-common-dir")
-    if r.returncode == 0 and r.stdout.strip():
-        return os.path.realpath(os.path.join(os.getcwd(), r.stdout.rstrip("\n")))
-    raise c.Usage("not in a git repository" if "not a git repository" in r.stderr
-                  else f"can't find the git common dir: git exited {r.returncode}")
+def state_root():
+    try:
+        return sr.root()
+    except sr.Error as e:
+        raise c.Usage("not in a git repository" if str(e) == "not a git repository" else str(e))
 
 
 def open_dir(name, parent, shown, create):
@@ -160,10 +164,15 @@ def open_dir(name, parent, shown, create):
 
 
 def pr_dir(top, pr, create):
+    if create:
+        try:
+            sr.ensure(top)
+        except sr.Error as e:
+            raise c.Usage(str(e))
     fds = [os.open(top, os.O_RDONLY | os.O_DIRECTORY)]
     try:
-        fds.append(open_dir("vstack", fds[-1], "vstack", create))
-        fds.append(open_dir(str(pr), fds[-1], f"vstack/{pr}", create))
+        fds.append(open_dir(".vstack", fds[-1], ".vstack", create))
+        fds.append(open_dir(str(pr), fds[-1], f".vstack/{pr}", create))
     except BaseException:
         for fd in fds:
             os.close(fd)
@@ -178,7 +187,7 @@ def no_constants(name):
 
 
 def load(top, pr):
-    shown = f"vstack/{pr}/{SKILL}.json"
+    shown = f".vstack/{pr}/{SKILL}.json"
     try:
         d = pr_dir(top, pr, create=False)
     except FileNotFoundError:
@@ -502,7 +511,7 @@ def guard_reverts(top, s, prior, commits):
 
 
 def earlier_results(top, pr):
-    """The sibling skills' result files already in vstack/<pr>/."""
+    """The sibling skills' result files already in .vstack/<pr>/."""
     try:
         d = pr_dir(top, pr, create=False)
     except FileNotFoundError:
@@ -862,7 +871,7 @@ def main():
     for fp in [getattr(a, "fingerprint", None), *getattr(a, "fixed", [])]:
         if fp is not None and not FP.fullmatch(fp):
             raise c.Usage("a fingerprint is 16 lowercase hex characters")
-    c.emit(a.fn(common_dir(), a))
+    c.emit(a.fn(state_root(), a))
     return c.OK
 
 

@@ -15,7 +15,7 @@ Personal agent skills, packaged as one plugin (`vstack`) for Claude Code, Codex,
 
 `babysit` and `autonomous-merge` work alongside other fixers (people, Copilot, Codex, Claude): they act only once the PR is settled, never touch an item someone else claimed, and merge only with nothing claimed.
 
-`review` and `babysit` record each PR's outcome as JSON in `$(git rev-parse --git-common-dir)/vstack/<pr>/<skill>.json`, outside the working tree; read it with the skill's `scripts/read-result.py`.
+`review` and `babysit` record each PR's outcome as JSON in `<repo>/.vstack/<pr>/<skill>.json`, ignored by git; read it with the skill's `scripts/read-result.py`. Old `.git/vstack/` files from earlier versions are unused; delete them.
 
 ## Does it help?
 
@@ -59,6 +59,8 @@ codex plugin add vstack@vaggeliska
 ```
 
 Use `$<skill>`. Update with `codex plugin marketplace upgrade vaggeliska`, remove with `codex plugin remove vstack@vaggeliska`.
+
+On Codex's default `workspace-write` sandbox, `babysit`, `autonomous-merge` and PR-scope `review` need `network_access = true` (for `gh` and `git fetch`/`push`) and a writable `.git` (per-command approval, or `writable_roots` for the main checkout's `.git`; a linked worktree stays read-only even then). Non-PR `review` does not: state and reports go to `.vstack/`. If a command is blocked, the skill stops with that named fix after one approved retry; see `skills/babysit/references/sandbox.md`.
 
 ### GitHub Copilot
 

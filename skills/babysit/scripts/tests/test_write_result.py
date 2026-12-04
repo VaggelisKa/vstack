@@ -1,7 +1,6 @@
 """Tests for write-result.py: a valid result lands in
-<git-common-dir>/vstack/<pr>/babysit.json, shared by worktrees and never in the
-tree; bad results, bad PR numbers, bad or unknown SHAs and symlinked folders
-write nothing.
+.vstack/<pr>/babysit.json at the worktree toplevel, ignored by git; bad results,
+bad PR numbers, bad or unknown SHAs and symlinked folders write nothing.
 
 Run from the repo root: python3 -m unittest discover -s skills/babysit/scripts/tests
 """
@@ -13,7 +12,8 @@ import subprocess
 import sys
 import unittest
 
-from helpers import GIT_ENV, SCRIPTS, criss_cross_repo, git, pr_repo, sha256_supported, tmpdir, unrelated_repo
+from helpers import (GIT_ENV, SCRIPTS, criss_cross_repo, git, git_dir_readonly, pr_repo, sha256_supported,
+                     snapshot_tree, tmpdir, unrelated_repo)
 
 UNKNOWN = "0123456789abcdef0123456789abcdef01234567"
 WRITTEN_AT = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z")
@@ -66,7 +66,7 @@ class WriteResult(unittest.TestCase):
     def setUp(self):
         self.repo, self.base, self.head = pr_repo(self)
         self.gitdir = os.path.realpath(self.repo / ".git")
-        self.vstack = os.path.join(self.gitdir, "vstack")
+        self.vstack = os.path.join(os.path.realpath(self.repo), ".vstack")
         self.out = os.path.join(self.vstack, "42", "babysit.json")
         self.shas = ["--head-sha", self.head, "--base-sha", self.base]
 
@@ -291,7 +291,7 @@ class WriteResult(unittest.TestCase):
                 r = write(repo, result(), "--pr", 42, "--head-sha", head, "--base-sha", base)
                 self.assertEqual(r.returncode, 2, r.stderr)
                 self.assertIn(b"merge base", r.stderr)
-                self.assertFalse(os.path.exists(os.path.join(repo, ".git", "vstack")))
+                self.assertFalse(os.path.exists(os.path.join(repo, ".vstack")))
 
     @unittest.skipUnless(sha256_supported(), "git can't make sha256 repos")
     def test_sha256_repo(self):
@@ -323,26 +323,36 @@ class WriteResult(unittest.TestCase):
         with open(self.out) as f:
             self.assertEqual(json.load(f)["status"], "handed_back")
         self.assertEqual(sorted(os.listdir(os.path.dirname(self.out))), ["babysit.json"])
-        self.assertEqual(os.listdir(self.vstack), ["42"])
+        self.assertEqual(sorted(os.listdir(self.vstack)), [".gitignore", "42"])
 
     def test_outside_the_tree(self):
         def state():
-            return (git(self.repo, "status", "--porcelain", "-uall", "--ignored"),
+            return (git(self.repo, "status", "--porcelain", "-uall"),
                     git(self.repo, "ls-files", "-s"))
 
         before = state()
         self.ok(result(), "--pr", 42, *self.shas)
         self.assertEqual(state(), before)
-        self.assertFalse((self.repo / ".vstack").exists())
+        self.assertTrue((self.repo / ".vstack").is_dir())
         git(self.repo, "add", "-A")
         self.assertEqual(git(self.repo, "status", "--porcelain"), b"")
 
-    def test_shared_across_worktrees(self):
+    def test_per_worktree(self):
         wt = tmpdir(self) / "wt"
         git(self.repo, "worktree", "add", "-q", "--detach", str(wt), self.head)
-        self.ok(result(), "--pr", 42, *self.shas, cwd=wt)
-        self.assertFalse((wt / "vstack").exists())
-        self.assertEqual(git(wt, "status", "--porcelain", "-uall", "--ignored"), b"")
+        r = write(wt, result(), "--pr", 42, *self.shas)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout.decode().strip(),
+                         os.path.join(os.path.realpath(wt), ".vstack", "42", "babysit.json"))
+        self.assertTrue((wt / ".vstack").is_dir())
+        self.assertFalse((self.repo / ".vstack").exists())
+        self.assertEqual(git(wt, "status", "--porcelain", "-uall"), b"")
+
+    def test_git_dir_read_only(self):
+        gitdir, before = git_dir_readonly(self, self.repo)
+        self.ok(result(), "--pr", 42, *self.shas)
+        self.assertTrue(os.path.isfile(self.out))
+        self.assertEqual(snapshot_tree(gitdir), before)
 
     def test_refuses_symlinked_vstack(self):
         elsewhere = tmpdir(self)

@@ -1,5 +1,5 @@
-"""Write the review's result for one PR to <git-common-dir>/vstack/<pr>/review.json,
-where other skills can read it.
+"""Write the review's result for one PR to .vstack/<pr>/review.json at the
+current worktree's toplevel, where other skills can read it.
 
 Usage: python3 -I write-result.py [--pr N] --head-sha SHA --base-sha SHA [--file PATH]
 
@@ -11,9 +11,10 @@ base_sha (from their options), merge_base
 an option, or computed, must agree. Unknown fields are rejected. Each SHA must
 be a full 40 or 64 hex commit that exists in the repo.
 
-The file goes in `git rev-parse --git-common-dir`, so it can't be committed and
-every worktree of the repo shares it. Outside a git repo nothing is written. A
-vstack or <pr> folder that is a symlink or not a directory is refused. The JSON
+The file goes in `.vstack/` at `git rev-parse --show-toplevel`, ignored by
+its own `.gitignore`, so it can't be committed. Each worktree has its own
+copy. Outside a git repo nothing is written. A
+.vstack or <pr> folder that is a symlink or not a directory is refused. The JSON
 is written to a temp file in the same folder and renamed over the old one, so a
 reader sees the old file or the new one, never part of one. Prints the path
 written.

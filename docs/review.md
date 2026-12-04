@@ -50,7 +50,8 @@
 - Scratch files live in a `.review-session-<hex>` folder inside the repo that
   ignores itself, not in `/tmp`: in a real run, subagents refused to open
   prompt files under `/tmp`, so one area was only partly reviewed without
-  anyone noticing. Prompts now go to subagents inline. `session.py` tests
+  anyone noticing. Prompts now go to subagents inline. `.vstack/` is the
+  other self-ignoring folder (reports and result files). `session.py` tests
   cover creating the folder in a temp repo (`git status --porcelain`, tracked
   files and `.git/info/exclude` unchanged), outside a repo, a missing or
   failing git (exit 2, not the current directory), `clean` removing read-only
@@ -63,15 +64,16 @@
   truncated, fenced and prose-wrapped JSON, schema and range failures, wrong
   or missing sentinels and ids, manifest gaps, injected text (never echoed),
   1 MB inputs, a ui-live skip, file names with form feeds or U+2028, and an
-  internal error (exit 4, treated as `retry`). The whole suite is 140 tests;
+  internal error (exit 4, treated as `retry`).   The whole suite is 174 tests;
   4 of them skip when run as root, since root ignores file permissions.
-- Without `--out`, the report now goes to `vstack/reports/` in the git common
-  dir, next to the result file, so a later `git add .` can't commit it. The
-  live run above used `--out`; the default path hasn't been run live.
+- Without `--out`, the report now goes to `.vstack/reports/` at the worktree
+  root, next to the result file, ignored by its own `.gitignore`, so a later
+  `git add .` can't commit it. The live run above used `--out`; the default
+  path hasn't been run live.
 - Scripts are called through `${CLAUDE_SKILL_DIR}`, which Claude Code fills in
   with the skill's folder; on other harnesses the coordinator uses that folder's
   absolute path. Not yet checked in a live run.
-- For a PR, `write-result.py` writes the outcome to `vstack/<pr>/review.json` in the git common dir and `read-result.py` reads it back, refusing it as stale unless head and base match; both are tested against real temp repos and worktrees.
+- For a PR, `write-result.py` writes the outcome to `.vstack/<pr>/review.json` at the worktree toplevel and `read-result.py` reads it back, refusing it as stale unless head and base match; both are tested against real temp repos and worktrees. Each worktree has its own `.vstack/`.
 - `--budget N` is a hard cap on reviewer agents started, retries included.
   Past sessions printed "Total reviewers: 8 / budget 8" and then started 11 or
   12: a reviewer for an area noticed after the plan, retries "outside the

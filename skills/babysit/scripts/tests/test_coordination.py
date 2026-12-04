@@ -22,7 +22,7 @@ import subprocess
 import sys
 import unittest
 
-from helpers import SCRIPTS, FakeGh, commit_all, git, pr_repo, sha256_supported, tmpdir
+from helpers import SCRIPTS, FakeGh, commit_all, git, git_dir_readonly, pr_repo, sha256_supported, snapshot_tree, tmpdir
 
 TOKEN = "ghp_abcdefghijklmnopqrstuvwxyz0123"
 DB_IDS = itertools.count(100)
@@ -136,7 +136,7 @@ class Coordination(unittest.TestCase):
         return sha
 
     def state_file(self):
-        with open(os.path.join(os.path.realpath(self.repo / ".git"), "vstack", "42", "coordination.json")) as f:
+        with open(os.path.join(os.path.realpath(self.repo), ".vstack", "42", "coordination.json")) as f:
             return json.load(f)
 
     def test_settled_needs_a_second_look(self):
@@ -379,7 +379,7 @@ class Coordination(unittest.TestCase):
         self.assertEqual((rc, out["own_fix_rounds"]), (0, 0), err)
 
     def test_pushed_subcommand(self):
-        vstack = os.path.join(os.path.realpath(self.repo / ".git"), "vstack")
+        vstack = os.path.join(os.path.realpath(self.repo), ".vstack")
         for sha in ("a" * 39, "a" * 41, "a" * 63, self.head.upper(), "g" * 40, "--" + "a" * 38, f" {self.head}", ""):
             with self.subTest(sha):
                 self.assertEqual(self.cmd("pushed", "--pr", 42, "--sha", sha)[0], 2)
@@ -447,7 +447,7 @@ class Coordination(unittest.TestCase):
         rc, out, err = self.cmd("pushed", "--pr", 42, "--sha", theirs)
         self.assertEqual((rc, out), (2, None), err)
         self.assertIn("reflog entry", err)
-        self.assertFalse(os.path.exists(os.path.join(os.path.realpath(self.repo / ".git"), "vstack")))
+        self.assertFalse(os.path.exists(os.path.join(os.path.realpath(self.repo), ".vstack")))
 
     @unittest.skipUnless(sha256_supported(), "git without sha256 support")
     def test_pushed_sha256_head(self):
@@ -877,7 +877,7 @@ class Coordination(unittest.TestCase):
         self.assertEqual((st["last_head"], st["polls"]), (self.head, 2))
         self.assertTrue({"state", "claimed_since_head", "ci_cycles_completed_since_claim", "polls_without_progress",
                          "transitions"} <= set(st["items"]["check:lint"]))
-        d = os.path.join(os.path.realpath(self.repo / ".git"), "vstack", "42")
+        d = os.path.join(os.path.realpath(self.repo), ".vstack", "42")
         self.assertEqual(sorted(os.listdir(d)), ["coordination.json"])
         with open(os.path.join(d, "coordination.json"), "w") as f:
             f.write('{"schema_version": 1}')
@@ -886,7 +886,7 @@ class Coordination(unittest.TestCase):
         self.assertIn("fails its checks", err)
 
     def test_refuses_symlinks(self):
-        vstack = os.path.join(os.path.realpath(self.repo / ".git"), "vstack")
+        vstack = os.path.join(os.path.realpath(self.repo), ".vstack")
         os.symlink(tmpdir(self), vstack)
         rc, _, err = self.cmd("poll", "--pr", 42)
         self.assertEqual(rc, 2)
@@ -912,7 +912,15 @@ class Coordination(unittest.TestCase):
         self.assertEqual((rc, out["handback"]["reason"], out["settled"]), (4, "unknown", False))
         self.assertIn("gh exited 1", out["handback"]["detail"])
 
-
+    def test_git_dir_read_only(self):
+        gitdir, before = git_dir_readonly(self, self.repo)
+        bundle = {"view": {"headRefOid": self.head, "commits": self.commits, "statusCheckRollup": [check("test")],
+                           "comments": [], "reviews": []}, "threads": [], "pr_reactions": [], "comment_reactions": {},
+                  "viewer": "me"}
+        rc, out, err = self.cmd("poll", "--pr", 42, "--input", "-", stdin=json.dumps(bundle))
+        self.assertEqual(rc, 0, err)
+        self.assertTrue(os.path.isfile(os.path.join(os.path.realpath(self.repo), ".vstack", "42", "coordination.json")))
+        self.assertEqual(snapshot_tree(gitdir), before)
 
 
 class QueryBudget(unittest.TestCase):

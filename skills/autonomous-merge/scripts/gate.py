@@ -3,7 +3,7 @@ itself only with --merge, and only on GitHub.
 
 Usage: python3 -I gate.py <pr-number-or-url> [--merge]
 
-Run from the PR's repo (the review result is read from its git common dir).
+Run from the PR's repo (the review result is read from `.vstack/` at this worktree's toplevel).
 Every decision comes from the forge's live state, re-read on each run. The one
 file it reads is review's result, through review's read-result.py, and only to
 require a review whose head and base match the live PR and whose merge_ok is

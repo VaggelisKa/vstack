@@ -1,8 +1,8 @@
 # Report
 
 Read this when you write the report (SKILL.md, step 6). It goes to `--out`, or
-by default to `vstack/reports/review-<scope>-<YYYYMMDD-HHMM>.md` in the git
-common dir. Use this structure:
+by default to `.vstack/reports/review-<scope>-<YYYYMMDD-HHMM>.md` at the
+worktree root (self-ignored). Use this structure:
 
 ```markdown
 # Review: <scope title> (<scope slug>)

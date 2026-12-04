@@ -155,16 +155,18 @@ take over.
 
 ## State
 
-`<git-common-dir>/vstack/<pr>/coordination.json`, written atomically, never
+`.vstack/<pr>/coordination.json` at this worktree's toplevel, written atomically, never
 through a symlink: last head, poll count, babysit's claims, the `pushed` SHAs
 (optional in older files, read as empty), and per item its
 state, `claimed_since_head`, `ci_cycles_completed_since_claim`,
 `polls_without_progress` and transitions (with whether the commits behind each
 were own or foreign). Delete it to start over.
 
-The state is per clone. `claims`, `self_subjects` (the subjects of
+The state is per worktree. `claims`, `self_subjects` (the subjects of
 babysit's own 👀, so they aren't read as someone else's) and `pushed` live
-under the git common dir, so run every `poll`, `claim`, `remove-claim` and
-`pushed` for a PR from the same clone, or a worktree of it (worktrees share the
-common dir). From another clone, babysit's own 👀 looks like another fixer's
-claim, and its unlinked marked commits look like another fixer's commits.
+under `.vstack/` at this worktree's toplevel, so run every `poll`, `claim`,
+`remove-claim` and `pushed` for a PR from the same worktree. From another clone
+or worktree, babysit's own 👀 looks like another fixer's claim, and its
+unlinked marked commits look like another fixer's commits. git refuses one
+branch in two worktrees, so babysitting the same PR from two worktrees is rare;
+if it happens, each worktree's 👀 would look like another fixer's claim.

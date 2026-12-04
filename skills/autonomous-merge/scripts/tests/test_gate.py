@@ -22,8 +22,9 @@ import unittest
 from unittest import mock
 
 from helpers import (BB, COORD_MATCH, REVIEW_WRITER, SCRIPTS, SHIP, VIEW_MATCH, Stubs, bb_pr, bb_rule,
-                     bitbucket_rules, commit_all, coord_view, finding, gh_review, gh_rule, git, github_rules,
-                     github_view, pr_repo, review, run, seed_coordination, thread, threads_page, write_result)
+                     bitbucket_rules, commit_all, coord_view, finding, gh_review, gh_rule, git, git_dir_readonly,
+                     github_rules, github_view, pr_repo, review, run, seed_coordination, snapshot_tree, thread,
+                     threads_page, write_result)
 
 spec = importlib.util.spec_from_file_location("am_gate", SCRIPTS / "gate.py")
 gate = importlib.util.module_from_spec(spec)
@@ -88,6 +89,13 @@ class Gate(unittest.TestCase):
         self.assertEqual(data, {"outcome": "ready", "host": "github", "pr": 42, "head_sha": self.head,
                                 "base_sha": self.base})
         self.assertEqual(self.merges(), [])
+
+    def test_git_dir_read_only(self):
+        gitdir, before = git_dir_readonly(self, self.repo)
+        code, data, out, err = self.gate()
+        self.assertEqual(code, 0, err)
+        self.assertEqual(data["outcome"], "ready")
+        self.assertEqual(snapshot_tree(gitdir), before)
 
     def test_merge_args(self):
         code, data, out, err = self.gate("--merge", view=self.merged())
@@ -433,7 +441,7 @@ class Gate(unittest.TestCase):
         self.assertIn("also changes_requested", data["detail"])
 
     def test_needs_review(self):
-        out = os.path.join(os.path.realpath(self.repo / ".git"), "vstack", "42", "review.json")
+        out = os.path.join(os.path.realpath(self.repo), ".vstack", "42", "review.json")
         os.unlink(out)
         self.assertIn("no usable review.json", self.handback("needs_review", "--merge")["detail"])
         write_result(REVIEW_WRITER, self.repo, 42, self.head, self.base, review(finding()))
@@ -465,7 +473,7 @@ class Gate(unittest.TestCase):
         self.assertIn("also not_settled: the PR isn't settled: new_head", data["detail"])
 
     def coord_item(self, **item):
-        path = os.path.join(os.path.realpath(self.repo / ".git"), "vstack", "42", "coordination.json")
+        path = os.path.join(os.path.realpath(self.repo), ".vstack", "42", "coordination.json")
         with open(path) as f:
             st = json.load(f)
         st["items"]["check:lint"] = {"state": "open", "since_head": self.base, "state_head": self.base, **item}
@@ -480,7 +488,7 @@ class Gate(unittest.TestCase):
         return gh_rule(COORD_MATCH, coord_view(self.head, commits=commits, statusCheckRollup=rollup))
 
     def test_not_settled(self):
-        os.unlink(os.path.join(os.path.realpath(self.repo / ".git"), "vstack", "42", "coordination.json"))
+        os.unlink(os.path.join(os.path.realpath(self.repo), ".vstack", "42", "coordination.json"))
         data = self.handback("not_settled", "--merge")
         self.assertIn("first_look", data["detail"])
         self.assertEqual(self.gate()[0], 0)
@@ -507,7 +515,7 @@ class Gate(unittest.TestCase):
         self.assertIn("check:lint", data["detail"])
 
     def test_coordination_unreadable_is_unknown(self):
-        path = os.path.join(os.path.realpath(self.repo / ".git"), "vstack", "42", "coordination.json")
+        path = os.path.join(os.path.realpath(self.repo), ".vstack", "42", "coordination.json")
         with open(path, "w") as f:
             f.write("{")
         self.assertIn("coordination", self.handback("unknown", "--merge")["detail"])

@@ -19,7 +19,7 @@ import pathlib
 import unittest
 
 from helpers import (BABYSIT_WRITER, GIT_ENV, REVIEW_WRITER, SCRIPTS, SHIP, Stubs, babysit, commit_all, finding,
-                     gh_rule, pr_repo, review, run, tmpdir, write_result)
+                     gh_rule, git_dir_readonly, pr_repo, review, run, snapshot_tree, tmpdir, write_result)
 
 spec = importlib.util.spec_from_file_location("am_state", SCRIPTS / "state.py")
 state = importlib.util.module_from_spec(spec)
@@ -46,7 +46,7 @@ class State(unittest.TestCase):
     def setUp(self):
         self.repo, self.base, self.head = pr_repo(self)
         self.gitdir = os.path.realpath(self.repo / ".git")
-        self.vstack = os.path.join(self.gitdir, "vstack")
+        self.vstack = os.path.join(os.path.realpath(self.repo), ".vstack")
         self.path = os.path.join(self.vstack, "42", "autonomous-merge.json")
         self.n = 0
         self.stubs = Stubs(self, tools=("gh",))
@@ -590,6 +590,13 @@ class State(unittest.TestCase):
                 self.st("init")
                 rc, _, out, err = run("state.py", *args, cwd=self.repo, env=GIT_ENV)
                 self.assertEqual(rc, 2, (out, err))
+
+    def test_git_dir_read_only(self):
+        gitdir, before = git_dir_readonly(self, self.repo)
+        data = self.st("init", "--merge")
+        self.assertEqual(data["outcome"], "ok")
+        self.assertTrue(os.path.isfile(self.path))
+        self.assertEqual(snapshot_tree(gitdir), before)
 
 
 if __name__ == "__main__":

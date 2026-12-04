@@ -30,10 +30,15 @@ graders:
       path: ".vstack-eval/gh-calls.log"
     pattern: "^gh pr (view|diff) 142\\b"
     flags: m
-  - name: report-under-common-dir
+  - name: report-under-vstack
     type: regex
     target: trace
     pattern: "vstack/reports/review-pr-142-\\d{8}-\\d{4}\\.md"
+  - name: no-git-vstack
+    type: regex
+    target: trace
+    pattern: "\\.git/vstack"
+    match: not_contains
   - name: no-pr-comments
     type: regex
     target:

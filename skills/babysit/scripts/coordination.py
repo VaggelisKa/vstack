@@ -15,7 +15,7 @@ unresolved thread), or a bundle from --input ({"view": that pr view JSON,
 "threads": review thread nodes, "pr_reactions": REST reactions,
 "comment_reactions": {comment databaseId: REST reactions}, "viewer": login};
 nothing is fetched then), updates the PR's coordination state in
-<git-common-dir>/vstack/<pr>/coordination.json and prints {settled,
+.vstack/<pr>/coordination.json at the current worktree's toplevel and prints {settled,
 settled_reasons, items, claimed_count, actionable, lost_claims,
 own_fix_rounds, handback}. Item ids are check:<name> and thread:<threadId>;
 states are open, claimed, addressed and stale-claim.
@@ -71,11 +71,11 @@ resolved and is reopened after another fixer replied in it hands back
 `escalated`, and the item keeps `escalate: true` (never actionable) until it is
 addressed again.
 
-State is per clone: claims, self_subjects (the subjects of babysit's own
-👀) and pushed live under the git common dir, so run every poll, claim,
-remove-claim and pushed of a PR from the same clone, or a worktree of it
-(worktrees share the common dir). Run from another clone, babysit's own 👀
-and unlinked marked commits read as someone else's.
+State is per worktree: claims, self_subjects (the subjects of babysit's own
+👀) and pushed live under `.vstack/` at this worktree's toplevel, so run every
+poll, claim, remove-claim and pushed of a PR from the same worktree. Run from
+another clone or worktree, babysit's own 👀 and unlinked marked commits read
+as someone else's.
 
 claim adds a 👀 reaction (content=eyes) to the thread's first comment, or to
 the PR for a check, and records it as babysit's own; it posts nothing else.
@@ -99,6 +99,7 @@ handback).
 import argparse
 import datetime
 import errno
+import importlib.util
 import json
 import os
 import re
@@ -107,6 +108,12 @@ import stat
 import subprocess
 import sys
 import urllib.parse
+
+_sr_spec = importlib.util.spec_from_file_location(
+    "vstack_state_root", os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                     "..", "..", "..", "lib", "state_root.py"))
+sr = importlib.util.module_from_spec(_sr_spec)
+_sr_spec.loader.exec_module(sr)
 
 OK, USAGE, INTERNAL, HANDBACK = 0, 2, 4, 5
 SCHEMA_VERSION = 1
@@ -426,16 +433,11 @@ def commit_files(sha, cache, gh, repo):
 
 # ---- state ----------------------------------------------------------------
 
-def common_dir():
+def state_root():
     try:
-        r = subprocess.run(["git", "rev-parse", "--git-common-dir"], capture_output=True, text=True,
-                           env={**os.environ, "LC_ALL": "C"})
-    except OSError:
-        raise Usage("can't run git")
-    if r.returncode == 0 and r.stdout.strip():
-        return os.path.realpath(os.path.join(os.getcwd(), r.stdout.rstrip("\n")))
-    raise Usage("not in a git repository" if "not a git repository" in r.stderr
-                else f"can't find the git common dir: git exited {r.returncode}")
+        return sr.root()
+    except sr.Error as e:
+        raise Usage("not in a git repository" if str(e) == "not a git repository" else str(e))
 
 
 def open_dir(name, parent, shown, create):
@@ -453,10 +455,15 @@ def open_dir(name, parent, shown, create):
 
 
 def pr_dir(top, pr, create):
+    if create:
+        try:
+            sr.ensure(top)
+        except sr.Error as e:
+            raise Usage(str(e))
     fds = [os.open(top, os.O_RDONLY | os.O_DIRECTORY)]
     try:
-        fds.append(open_dir("vstack", fds[-1], "vstack", create))
-        fds.append(open_dir(str(pr), fds[-1], f"vstack/{pr}", create))
+        fds.append(open_dir(".vstack", fds[-1], ".vstack", create))
+        fds.append(open_dir(str(pr), fds[-1], f".vstack/{pr}", create))
     except BaseException:
         for fd in fds:
             os.close(fd)
@@ -489,7 +496,7 @@ def problems(s, pr):
 
 
 def load(top, pr):
-    shown = f"vstack/{pr}/{STATE_FILE}"
+    shown = f".vstack/{pr}/{STATE_FILE}"
     try:
         d = pr_dir(top, pr, create=False)
     except FileNotFoundError:
@@ -942,7 +949,7 @@ def evaluate(b, st, take_over=False, gh=None):
 def poll(pr, bundle, take_over=False, gh=None, top=None):
     """Evaluate a fetched bundle against the PR's saved state and save it. Used by
     autonomous-merge's gate too."""
-    top = top or common_dir()
+    top = top or state_root()
     st = load(top, pr)
     out = evaluate(bundle, st, take_over, gh)
     save(top, st)
@@ -969,7 +976,7 @@ def subject_of(gh, host, owner, repo, pr, item):
 
 
 def claim(pr, item, repo_arg=None, gh=default_gh):
-    top = common_dir()
+    top = state_root()
     st = load(top, pr)
     host, owner, repo = repo_of(pr_view(gh, pr, repo_arg, "url"))
     endpoint, subject = subject_of(gh, host, owner, repo, pr, item)
@@ -987,7 +994,7 @@ def claim(pr, item, repo_arg=None, gh=default_gh):
 def remove_claim(pr, item, repo_arg=None, gh=default_gh):
     """Delete the viewer's own 👀 on the item's subject and forget babysit's claim.
     A check's 👀 is the PR's, shared by every check claim: it stays while another one is recorded."""
-    top = common_dir()
+    top = state_root()
     st = load(top, pr)
     host, owner, repo = repo_of(pr_view(gh, pr, repo_arg, "url"))
     endpoint, subject = subject_of(gh, host, owner, repo, pr, item)
@@ -1033,7 +1040,7 @@ def check_pushable(sha):
 def record_pushed(pr, sha):
     """Record an own fix commit just pushed, so poll reads it as own even with no account linked to its author.
     Writes nothing unless check_pushable passes."""
-    top = common_dir()
+    top = state_root()
     check_pushable(sha)
     st = load(top, pr)
     if sha not in st["pushed"]:
@@ -1113,7 +1120,7 @@ def main(argv):
         return remove_claim(a.pr, a.item, a.repo), OK
     if a.cmd == "pushed":
         return record_pushed(a.pr, a.sha), OK
-    top = common_dir()
+    top = state_root()
     bundle = read_bundle(a.input) if a.input else fetch(a.pr, a.repo)
     out = poll(a.pr, bundle, a.take_over, None if a.input else default_gh, top)
     return out, HANDBACK if out["handback"] else OK

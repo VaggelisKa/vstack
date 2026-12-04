@@ -1,9 +1,9 @@
 # State file (schema v1)
 
-`scripts/state.py` owns `vstack/<pr>/autonomous-merge.json` in
-`git rev-parse --git-common-dir`, next to review's and babysit's result files:
-outside the tree, shared by every worktree. Each write goes to a temp file in
-the same folder and is renamed over the old one; a symlinked `vstack`, `<pr>`
+`scripts/state.py` owns `.vstack/<pr>/autonomous-merge.json` at
+`git rev-parse --show-toplevel`, next to review's and babysit's result files:
+ignored by git, per worktree. Each write goes to a temp file in
+the same folder and is renamed over the old one; a symlinked `.vstack`, `<pr>`
 folder or state file is refused. On load the file is checked (keys, types,
 `caps` equal to state.py's constants, `started_at` not in the future,
 `counters.review_rounds` equal to the number of rounds, `counters.fix_rounds`

@@ -46,7 +46,8 @@ It reads the PR and the code, and posts text: thread replies, PR comments,
 review comments, and the PR's title and body. Nothing else, with one
 exception: when the user asked to open a PR and the branch isn't on the
 remote yet, push it (`git push -u origin HEAD`) so `gh pr create` has
-something to open. It never edits
+something to open. If that push is blocked by the sandbox, stop as in
+[babysit's sandbox.md](../babysit/references/sandbox.md). It never edits
 code, commits, pushes, resolves a human's thread, approves, requests changes,
 merges or closes. A reply never says something was done that wasn't: no
 "fixed" without a commit on the PR that fixes it, no "tested" without a run.

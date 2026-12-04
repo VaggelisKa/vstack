@@ -27,6 +27,7 @@ T.configure(SCRIPTS, "am-test-",
 
 GIT_ENV = T.GIT_ENV
 git, rmtree, tmpdir, commit_all = T.git, T.rmtree, T.tmpdir, T.commit_all
+vstack_dir, snapshot_tree, git_dir_readonly = T.vstack_dir, T.snapshot_tree, T.git_dir_readonly
 
 STUB = r'''#!%(python)s
 import json, os, sys
@@ -203,7 +204,7 @@ def coord_view(head, **over):
 
 def seed_coordination(repo, head, pr=42):
     """babysit's coordination state after a poll that saw head, so the gate's look is settled."""
-    d = os.path.join(os.path.realpath(repo / ".git"), "vstack", str(pr))
+    d = os.path.join(os.path.realpath(repo), ".vstack", str(pr))
     os.makedirs(d, exist_ok=True)
     with open(os.path.join(d, "coordination.json"), "w") as f:
         json.dump({"schema_version": 1, "pr": pr, "last_head": head, "polls": 1, "items": {}, "claims": {},

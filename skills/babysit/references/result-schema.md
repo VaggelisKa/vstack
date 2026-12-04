@@ -1,9 +1,9 @@
 # Result file (schema v1)
 
 Read this before the first write of the result file. `scripts/write-result.py`
-checks the JSON and writes it to `vstack/<pr>/babysit.json` inside
-`git rev-parse --git-common-dir`, where it can't be committed and every
-worktree of the repo sees it. Outside a git repo the script refuses (exit 2).
+checks the JSON and writes it to `.vstack/<pr>/babysit.json` at
+`git rev-parse --show-toplevel`, ignored by its own `.gitignore`. Each
+worktree has its own copy. Outside a git repo the script refuses (exit 2).
 Each write replaces the file atomically, so a reader sees the old or the new
 one, never part of one.
 

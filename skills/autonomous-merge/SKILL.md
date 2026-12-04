@@ -76,7 +76,9 @@ result for the PR already exists; only the user decides to start fresh.)
 ## Steps
 
 1. **Preflight.** `preflight.py <pr>`. It checks the host (github.com or
-   bitbucket.org), the CLI, the login and the token's access. Never log in,
+   bitbucket.org), the CLI, the login and the token's access. If `gh` is
+   blocked by the sandbox, stop as in
+   [babysit's sandbox.md](../babysit/references/sandbox.md). Never log in,
    ask for a token, or print one yourself. On GitHub it also refuses a fork
    PR (`isCrossRepository` true or unreadable): step 3.5 would run the fork's
    package scripts, conftest and git hooks, so it hands back `escalated`.
@@ -111,7 +113,9 @@ result for the PR already exists; only the user decides to start fresh.)
       coordination sees it as ours), run the repo's tests, lint and type
       checks. Commit only the files you changed, by path
       (`git add -- <files>`), never `git add .` or `-A`, so a review report or
-      scratch file is never committed. Push to the PR's branch (never `--force`), then
+      scratch file is never committed. If `git add`, `git commit` or `git push`
+      is blocked by the sandbox, stop as in
+      [babysit's sandbox.md](../babysit/references/sandbox.md). Push to the PR's branch (never `--force`), then
       `python3 -I "${CLAUDE_SKILL_DIR}/../babysit/scripts/coordination.py" pushed --pr N --sha <new head>`
       (so coordination reads the commit as ours even if GitHub links no account to its author) and
       `state.py fix-round --pr N --head-sha <new head> --fixed <fp>…`.
