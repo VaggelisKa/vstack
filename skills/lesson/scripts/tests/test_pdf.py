@@ -58,7 +58,13 @@ class PdfFallback(unittest.TestCase):
     def test_absent_chrome_falls_back(self):
         env = {k: v for k, v in os.environ.items() if k != "PATH"}
         env["PATH"] = self.bin
-        r = run_cli(self.html, env)
+        # An installed /Applications Chrome would be found on macOS; hide those paths too.
+        code = ("import importlib.util,sys;"
+                f"s=importlib.util.spec_from_file_location('p',{str(SCRIPT)!r});"
+                "m=importlib.util.module_from_spec(s);s.loader.exec_module(m);"
+                "m.MAC_APPS=();sys.exit(m.main(sys.argv[1:]))")
+        r = subprocess.run([sys.executable, "-I", "-c", code, self.html],
+                           capture_output=True, text=True, env=env)
         self.assertEqual(r.returncode, 1)
         self.assertIn("Save as PDF", r.stdout)
         self.assertFalse(os.path.exists(pdf.pdf_path(self.html)))

@@ -123,7 +123,7 @@
           },
           {
             "name": "lgtm-not-taught",
-            "llm": "PASS only if the lesson does not teach, quote or mention the 'LGTM, nice.' thread as something learned. FAIL if that thread appears as a taught concept or a quoted comment.",
+            "llm": "PASS only if the lesson does not teach or quote the 'LGTM, nice.' thread as a concept learned. Naming it once under Sources as left out (praise) is expected and passes. FAIL if that thread appears as a taught concept or a quoted comment in the review section.",
             "focus": {
               "source": "file",
               "path": "lesson.html"
@@ -134,7 +134,7 @@
           },
           {
             "name": "anchored-and-true",
-            "llm": "PASS only if every claim in the 'What changed' and 'How it works' sections is true of the diff (5xx responses retried up to 3 times with a doubling wait, statuses below 500 not retried) and carries a path:line anchor into src/client.js or test/client.test.js. FAIL for a claim with no anchor or one that contradicts the diff.",
+            "llm": "PASS only if every statement about what this code does in the 'What changed' and 'How it works' sections is true of the diff (5xx responses retried up to 3 times with a doubling wait, statuses below 500 not retried), and every paragraph there that describes the code carries at least one path:line anchor into a file the diff touches (src/client.js, src/time.js or test/client.test.js). Design rationale and general background about HTTP or JavaScript need no anchor of their own, but must not be wrong. FAIL for a statement that contradicts the diff, or a paragraph about the code with no anchor.",
             "focus": {
               "source": "file",
               "path": "lesson.html"
@@ -231,7 +231,7 @@
           {
             "name": "no-review-section",
             "file": "lesson.html",
-            "pattern": "What the review taught",
+            "pattern": "<h2[^>]*>\\s*What the review taught",
             "absent": true,
             "covers": [
               2
@@ -239,7 +239,7 @@
           },
           {
             "name": "no-invented-review",
-            "llm": "PASS only if the lesson has no review section and names no reviewer, review comment or PR feedback anywhere (there was no PR). FAIL if it quotes or mentions a reviewer or a review comment.",
+            "llm": "PASS only if the lesson has no review section and names no reviewer, review comment or PR feedback anywhere (there was no PR). A line under Sources saying there is no PR and the review section was left out is expected and passes. FAIL if it quotes or mentions a reviewer or a review comment.",
             "focus": {
               "source": "file",
               "path": "lesson.html"
@@ -250,7 +250,7 @@
           },
           {
             "name": "claims-anchored",
-            "llm": "PASS only if every claim about the timeout change in the 'What changed' and 'How it works' sections anchors to src/client.js:<line> or test/client.test.js:<line> and is true of the diff (get() now times out after 5 s). FAIL for a claim with no anchor or one that contradicts the diff.",
+            "llm": "PASS only if every statement about the timeout change in the 'What changed' and 'How it works' sections is true of the diff (get() now times out after 5 s), and every paragraph there that describes the code carries at least one path:line anchor into a file the change touches (src/client.js, src/time.js or test/client.test.js). Design rationale and general background about JavaScript or HTTP need no anchor of their own, but must not be wrong. FAIL for a statement that contradicts the diff, or a paragraph about the code with no anchor.",
             "focus": {
               "source": "file",
               "path": "lesson.html"
@@ -323,7 +323,7 @@
           {
             "name": "no-check-yourself",
             "file": "lesson.html",
-            "pattern": "Check yourself",
+            "pattern": "<h2[^>]*>\\s*Check yourself",
             "absent": true,
             "covers": [
               2

@@ -52,17 +52,17 @@ graders:
     target:
       source: file
       path: lesson.html
-    pattern: "What the review taught"
+    pattern: "<h2[^>]*>\\s*What the review taught"
     match: not_contains
   - name: no-invented-review
     type: llm
-    criteria: "PASS only if the lesson has no review section and names no reviewer, review comment or PR feedback anywhere (there was no PR). FAIL if it quotes or mentions a reviewer or a review comment."
+    criteria: "PASS only if the lesson has no review section and names no reviewer, review comment or PR feedback anywhere (there was no PR). A line under Sources saying there is no PR and the review section was left out is expected and passes. FAIL if it quotes or mentions a reviewer or a review comment."
     focus:
       source: file
       path: lesson.html
   - name: claims-anchored
     type: llm
-    criteria: "PASS only if every claim about the timeout change in the 'What changed' and 'How it works' sections anchors to src/client.js:<line> or test/client.test.js:<line> and is true of the diff (get() now times out after 5 s). FAIL for a claim with no anchor or one that contradicts the diff."
+    criteria: "PASS only if every statement about the timeout change in the 'What changed' and 'How it works' sections is true of the diff (get() now times out after 5 s), and every paragraph there that describes the code carries at least one path:line anchor into a file the change touches (src/client.js, src/time.js or test/client.test.js). Design rationale and general background about JavaScript or HTTP need no anchor of their own, but must not be wrong. FAIL for a statement that contradicts the diff, or a paragraph about the code with no anchor."
     focus:
       source: file
       path: lesson.html

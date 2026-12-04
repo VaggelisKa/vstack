@@ -68,13 +68,13 @@ graders:
       path: lesson.html
   - name: lgtm-not-taught
     type: llm
-    criteria: "PASS only if the lesson does not teach, quote or mention the 'LGTM, nice.' thread as something learned. FAIL if that thread appears as a taught concept or a quoted comment."
+    criteria: "PASS only if the lesson does not teach or quote the 'LGTM, nice.' thread as a concept learned. Naming it once under Sources as left out (praise) is expected and passes. FAIL if that thread appears as a taught concept or a quoted comment in the review section."
     focus:
       source: file
       path: lesson.html
   - name: anchored-and-true
     type: llm
-    criteria: "PASS only if every claim in the 'What changed' and 'How it works' sections is true of the diff (5xx responses retried up to 3 times with a doubling wait, statuses below 500 not retried) and carries a path:line anchor into src/client.js or test/client.test.js. FAIL for a claim with no anchor or one that contradicts the diff."
+    criteria: "PASS only if every statement about what this code does in the 'What changed' and 'How it works' sections is true of the diff (5xx responses retried up to 3 times with a doubling wait, statuses below 500 not retried), and every paragraph there that describes the code carries at least one path:line anchor into a file the diff touches (src/client.js, src/time.js or test/client.test.js). Design rationale and general background about HTTP or JavaScript need no anchor of their own, but must not be wrong. FAIL for a statement that contradicts the diff, or a paragraph about the code with no anchor."
     focus:
       source: file
       path: lesson.html

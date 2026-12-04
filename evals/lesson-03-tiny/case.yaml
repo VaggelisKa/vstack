@@ -52,7 +52,7 @@ graders:
     target:
       source: file
       path: lesson.html
-    pattern: "Check yourself"
+    pattern: "<h2[^>]*>\\s*Check yourself"
     match: not_contains
   - name: tiny-and-teaches-429
     type: llm
