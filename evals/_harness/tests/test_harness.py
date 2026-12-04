@@ -333,6 +333,16 @@ class LessonFrontmatter(unittest.TestCase):
         self.assertEqual(data["name"], "lesson")
         self.assertIn(": ", data["description"])
 
+    def test_only_default_path_case_leaves_output_unnamed(self):
+        data = json.loads((ROOT / "skills/lesson/evals/evals.json").read_text())
+        unnamed = [c["id"] for c in data["evals"]
+                   if "lesson.html" not in c["prompt"] and c["id"] != 7]
+        self.assertEqual(unnamed, [8])
+        graders = next(c for c in data["evals"] if c["id"] == 8)["eval"]["graders"]
+        self.assertTrue(any("trace" in g and "vstack-lessons-" in g["trace"] for g in graders))
+        self.assertTrue(any("reply" in g and "vstack-lessons-" in g["reply"] for g in graders))
+        self.assertFalse(any("exists" in g and "/tmp" in g["exists"] for g in graders))
+
 
 def lesson_case(case_id):
     data = json.loads((ROOT / "skills/lesson/evals/evals.json").read_text())

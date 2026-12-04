@@ -85,6 +85,7 @@ python3 -m unittest discover -s skills/babysit/scripts/tests
 python3 -m unittest discover -s skills/autonomous-merge/scripts/tests
 python3 -m unittest discover -s skills/remove-comments/scripts/tests
 python3 -m unittest discover -s skills/pr-writing/scripts/tests
+python3 -m unittest discover -s skills/lesson/scripts/tests
 python3 -m unittest discover -s evals/_harness/tests
 python3 -m unittest discover -s .github/scripts
 node --test skills/html-plan/tests/pack.test.mjs
@@ -100,8 +101,9 @@ syntax, lints the html-plan example, runs its packer tests and runs
 
 `skills/<name>/evals/evals.json` (the skill-creator format) is the only source of
 eval cases. Each case's `eval` object says how `claude plugin eval` runs it: the
-prompt, a fixture to build the workspace from, and deterministic graders. Every
-expectation without one becomes an LLM-judged grader. The format is in
+prompt, a fixture to build the workspace from, and deterministic graders. Trace
+graders must match only tool-command or argument fields. Every expectation
+without one becomes an LLM-judged grader. The format is in
 [`evals/_harness/sync.py`](../evals/_harness/sync.py). After editing an
 `evals.json`, regenerate the runnable cases in `evals/<skill>-<id>-<slug>/`
 (never edit those by hand):

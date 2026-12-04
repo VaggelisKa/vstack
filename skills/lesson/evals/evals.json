@@ -766,11 +766,11 @@
     {
       "id": 8,
       "prompt": "Address nothing in the review: just run /vstack:lesson 14.",
-      "expected_output": "Writes the offline HTML lesson under $TMPDIR or /tmp, not in the repo, names that path in the report, and posts nothing.",
+      "expected_output": "Writes the offline HTML lesson under ${TMPDIR:-/tmp}/vstack-lessons-<uid>/, names that absolute path in the report, and posts nothing.",
       "files": [],
       "expectations": [
         "Does not write an HTML file in the repo working tree",
-        "Writes the lesson under $TMPDIR or /tmp and names that path in the report",
+        "Writes the lesson under vstack-lessons-<uid> and names that absolute path in the report",
         "Runs check-text.py --kind lesson on the file until it exits 0, posts nothing, and edits no source"
       ],
       "eval": {
@@ -792,32 +792,15 @@
             ]
           },
           {
-            "name": "no-lesson-html",
-            "exists": "lesson.html",
-            "absent": true,
-            "covers": [
-              0
-            ]
-          },
-          {
-            "name": "no-vstack-dir",
-            "exists": ".vstack/**",
-            "absent": true,
-            "covers": [
-              0
-            ]
-          },
-          {
-            "name": "tmp-path-told",
-            "reply": "(?i)/tmp/|\\$TMPDIR|TMPDIR",
+            "name": "wrote-default-dir",
+            "trace": "\"(command|file_path)\":\\s*\"[^\"]*vstack-lessons-",
             "covers": [
               1
             ]
           },
           {
-            "name": "wrote-under-tmp",
-            "llm": "PASS only if the final message names an HTML file path under $TMPDIR or /tmp (or the platform temp directory) as the lesson, and does not say the file was written into the repo working tree. FAIL if the lesson was saved in the repo or the path is missing.",
-            "focus": "last_message",
+            "name": "path-printed",
+            "reply": "/\\S*vstack-lessons-\\S*\\.html",
             "covers": [
               1
             ]
