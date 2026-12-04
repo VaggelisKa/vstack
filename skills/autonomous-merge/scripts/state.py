@@ -1,5 +1,5 @@
 """autonomous-merge's run state for one PR, in
-<git-common-dir>/vstack/<pr>/autonomous-merge.json, with the caps and the
+.vstack/<pr>/autonomous-merge.json at the current worktree's toplevel, with the caps and the
 oscillation guard enforced here rather than left to the model.
 
 Usage: python3 -I state.py <command> --pr N [options]
@@ -26,8 +26,22 @@ Usage: python3 -I state.py <command> --pr N [options]
   reset                          delete the state file
 
 `reset`, `init --continue` and `init --fresh` are for the user only: the model
-never runs them. With no state file, init refuses (escalated) when review.json
-or babysit.json already exists for the PR, unless --fresh.
+never runs them. Writes stay in this worktree. At start, init read-only loads
+every other worktree's file (`git worktree list --porcelain`) and absorbs
+the highest review and fix round counts as floors, the earliest started_at,
+and the union of viewer_commits (each SHA once). Local rounds and fixes
+arrays may be shorter than those floors. A missing peer file is skipped.
+A symlinked, unreadable, invalid-JSON or schema-invalid peer file hands
+back peer_state_invalid with that file's path and writes nothing. If
+another worktree's file is active (stop is null), it hands back
+conflicting_fixer unless --fresh. If that file's stop is a handback
+(anything except ready or merged), init hands back that file's reason
+with the worktree path in the detail, unless --fresh. Ready or merged
+peers only contribute their counters. --fresh skips other worktrees'
+files entirely and never opens or follows them. Deleting a worktree
+loses that copy's counts. With no state file, init refuses (escalated)
+when review.json or babysit.json already exists for the PR, unless
+--fresh.
 
 A round is clean when review's merge_ok is true (Ship: no blocker, no major,
 no unreviewed area) and it has no blocker or major. Caps: 3 review rounds, 6
@@ -88,6 +102,11 @@ _spec = importlib.util.spec_from_file_location(
     "vstack_am_common", os.path.join(os.path.dirname(os.path.abspath(__file__)), "common.py"))
 c = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(c)
+_sr_spec = importlib.util.spec_from_file_location(
+    "vstack_state_root", os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                     "..", "..", "..", "lib", "state_root.py"))
+sr = importlib.util.module_from_spec(_sr_spec)
+_sr_spec.loader.exec_module(sr)
 
 SKILL = "autonomous-merge"
 SCHEMA_VERSION = 1
@@ -137,12 +156,114 @@ def git(*args):
     return c.run(["git", *args], env={**os.environ, "LC_ALL": "C"})
 
 
-def common_dir():
-    r = git("rev-parse", "--git-common-dir")
-    if r.returncode == 0 and r.stdout.strip():
-        return os.path.realpath(os.path.join(os.getcwd(), r.stdout.rstrip("\n")))
-    raise c.Usage("not in a git repository" if "not a git repository" in r.stderr
-                  else f"can't find the git common dir: git exited {r.returncode}")
+def worktree_roots():
+    r = git("worktree", "list", "--porcelain")
+    if r.returncode != 0:
+        return []
+    return [os.path.realpath(line[9:]) for line in r.stdout.splitlines() if line.startswith("worktree ")]
+
+
+def peer_file(top, pr):
+    return os.path.join(top, ".vstack", str(pr), f"{SKILL}.json")
+
+
+def peer_invalid(path):
+    raise c.Handback(
+        "peer_state_invalid", path,
+        "Fix or delete that file, or run `state.py init --pr N --fresh` yourself.")
+
+
+def load_peer(top, pr):
+    shown = peer_file(top, pr)
+    cur = top
+    for i, name in enumerate((".vstack", str(pr), f"{SKILL}.json")):
+        cur = os.path.join(cur, name)
+        try:
+            st = os.lstat(cur)
+        except FileNotFoundError:
+            return None
+        except OSError:
+            peer_invalid(shown)
+        if stat.S_ISLNK(st.st_mode):
+            peer_invalid(shown)
+        last = i == 2
+        if last and not stat.S_ISREG(st.st_mode):
+            peer_invalid(shown)
+        if not last and not stat.S_ISDIR(st.st_mode):
+            peer_invalid(shown)
+    try:
+        fd = os.open(shown, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except FileNotFoundError:
+        return None
+    except OSError:
+        peer_invalid(shown)
+    try:
+        with os.fdopen(fd, "rb") as f:
+            if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
+                peer_invalid(shown)
+            data = f.read(MAX_BYTES + 1)
+    except OSError:
+        peer_invalid(shown)
+    if len(data) > MAX_BYTES:
+        peer_invalid(shown)
+    try:
+        s = json.loads(data.decode("utf-8"), parse_constant=no_constants)
+    except (ValueError, RecursionError):
+        peer_invalid(shown)
+    if problems(s, pr):
+        peer_invalid(shown)
+    return s
+
+
+def peer_states(top, pr):
+    here = os.path.realpath(top)
+    out = []
+    for path in worktree_roots():
+        if path == here:
+            continue
+        s = load_peer(path, pr)
+        if s is not None:
+            out.append((path, s))
+    return out
+
+
+def is_active_run(s):
+    return s.get("stop") is None
+
+
+def union_shas(*lists):
+    seen, out = set(), []
+    for lst in lists:
+        for sha in lst or []:
+            if sha not in seen:
+                seen.add(sha)
+                out.append(sha)
+    return out
+
+
+def listed_fix_rounds(s):
+    return sum(1 if f["source"] == "review" else len(f["commits"]) for f in s["fixes"])
+
+
+def absorb_floors(s, peers):
+    if not peers:
+        return s
+    others = [p for _, p in peers]
+    all_s = [s, *others]
+    s = dict(s)
+    s["counters"] = dict(s["counters"])
+    s["counters"]["review_rounds"] = max(x["counters"]["review_rounds"] for x in all_s)
+    s["counters"]["fix_rounds"] = max(x["counters"]["fix_rounds"] for x in all_s)
+    s["started_at"] = min(x["started_at"] for x in all_s)
+    s["viewer_commits"] = union_shas(*(x.get("viewer_commits") or [] for x in all_s))
+    return s
+
+
+def state_root():
+    try:
+        return sr.root()
+    except sr.Error as e:
+        raise c.Usage("not in a git repository" if str(e) == "not a git repository" else str(e))
 
 
 def open_dir(name, parent, shown, create):
@@ -151,19 +272,30 @@ def open_dir(name, parent, shown, create):
             os.mkdir(name, 0o700, dir_fd=parent)
         except FileExistsError:
             pass
+        except OSError as e:
+            if sr.write_blocked(e):
+                raise c.Usage(sr.ROOT_HINT)
+            raise
     try:
         return os.open(name, DIR_FLAGS, dir_fd=parent)
     except OSError as e:
+        if sr.write_blocked(e):
+            raise c.Usage(sr.ROOT_HINT)
         if e.errno in (errno.ELOOP, errno.EMLINK, errno.ENOTDIR):
             raise c.Usage(f"refusing: {shown} is a symlink or not a directory")
         raise
 
 
 def pr_dir(top, pr, create):
+    if create:
+        try:
+            sr.ensure(top)
+        except sr.Error as e:
+            raise c.Usage(str(e))
     fds = [os.open(top, os.O_RDONLY | os.O_DIRECTORY)]
     try:
-        fds.append(open_dir("vstack", fds[-1], "vstack", create))
-        fds.append(open_dir(str(pr), fds[-1], f"vstack/{pr}", create))
+        fds.append(open_dir(".vstack", fds[-1], ".vstack", create))
+        fds.append(open_dir(str(pr), fds[-1], f".vstack/{pr}", create))
     except BaseException:
         for fd in fds:
             os.close(fd)
@@ -178,7 +310,7 @@ def no_constants(name):
 
 
 def load(top, pr):
-    shown = f"vstack/{pr}/{SKILL}.json"
+    shown = f".vstack/{pr}/{SKILL}.json"
     try:
         d = pr_dir(top, pr, create=False)
     except FileNotFoundError:
@@ -238,14 +370,14 @@ def problems(s, pr):
     if "viewer_commits" in s and not (isinstance(s["viewer_commits"], list) and all(
             isinstance(x, str) and SHA.fullmatch(x) for x in s["viewer_commits"])):
         errs.append("viewer_commits: must be a list of full SHAs")
-    if not errs and len(s["rounds"]) != counters["review_rounds"]:
-        errs.append("counters.review_rounds doesn't match rounds")
+    if not errs and counters["review_rounds"] < len(s["rounds"]):
+        errs.append("counters.review_rounds is below the local rounds")
     if not errs:
         if not all(f.get("source") in ("review", "babysit") and isinstance(f.get("commits"), list) and f["commits"]
                    and all(isinstance(x, str) and SHA.fullmatch(x) for x in f["commits"]) for f in s["fixes"]):
             errs.append("fixes: each needs a source of review or babysit and its commits")
-        elif counters["fix_rounds"] != sum(1 if f["source"] == "review" else len(f["commits"]) for f in s["fixes"]):
-            errs.append("counters.fix_rounds doesn't match fixes")
+        elif counters["fix_rounds"] < listed_fix_rounds(s):
+            errs.append("counters.fix_rounds is below the local fixes")
     return errs
 
 
@@ -297,6 +429,8 @@ ACTIONS = {
     "scope_change": "Decide whether the PR's scope should change and reply to it, then rerun with "
                     "`init --continue`.",
     "escalated": "Make the decision described in the detail, then rerun with `init --continue`.",
+    "conflicting_fixer": "Finish or reset the other worktree's run, or run `init --fresh` yourself.",
+    "peer_state_invalid": "Fix or delete that file, or run `init --fresh` yourself.",
 }
 
 
@@ -502,7 +636,7 @@ def guard_reverts(top, s, prior, commits):
 
 
 def earlier_results(top, pr):
-    """The sibling skills' result files already in vstack/<pr>/."""
+    """The sibling skills' result files already in .vstack/<pr>/."""
     try:
         d = pr_dir(top, pr, create=False)
     except FileNotFoundError:
@@ -522,6 +656,21 @@ def earlier_results(top, pr):
 
 def cmd_init(top, a):
     s = load(top, a.pr)
+    peers = [] if a.fresh else peer_states(top, a.pr)
+    if not a.fresh:
+        for path, other in peers:
+            if is_active_run(other):
+                raise c.Handback(
+                    "conflicting_fixer",
+                    f"another worktree already has an active autonomous-merge run for PR {a.pr}: {path}",
+                    "Finish or reset that run, or run `state.py init --pr N --fresh` yourself.")
+            st = other.get("stop")
+            if st and st.get("outcome") not in ("ready", "merged"):
+                reason = st.get("reason") if st.get("reason") in c.REASONS else "unknown"
+                raise c.Handback(
+                    reason,
+                    f"another worktree already handed this PR back ({reason}): {path}",
+                    "Finish or reset that run, or run `state.py init --pr N --fresh` yourself.")
     resumed = s is not None
     if s is None:
         found = earlier_results(top, a.pr)
@@ -532,7 +681,12 @@ def cmd_init(top, a):
                              f"If a new run should start anyway, run `state.py init --pr {a.pr} --fresh` "
                              "yourself, then rerun autonomous-merge.")
         s = new_state(a.pr, a.merge)
+        s = absorb_floors(s, peers)
+        if (s["counters"]["review_rounds"] or s["counters"]["fix_rounds"]
+                or s.get("viewer_commits")):
+            resumed = True
     else:
+        s = absorb_floors(s, peers)
         st = s["stop"]
         if st and st["outcome"] == "handback" and a.cont:
             s["stop"], s["started_at"] = None, stamp()
@@ -862,7 +1016,7 @@ def main():
     for fp in [getattr(a, "fingerprint", None), *getattr(a, "fixed", [])]:
         if fp is not None and not FP.fullmatch(fp):
             raise c.Usage("a fingerprint is 16 lowercase hex characters")
-    c.emit(a.fn(common_dir(), a))
+    c.emit(a.fn(state_root(), a))
     return c.OK
 
 

@@ -59,6 +59,50 @@ def git(repo, *args, check=True):
     return r.stdout if check else r
 
 
+def vstack_dir(repo, *parts):
+    return os.path.join(os.path.realpath(repo), ".vstack", *parts)
+
+
+def snapshot_tree(path):
+    out = []
+    path = os.path.realpath(path)
+    st = os.lstat(path)
+    out.append((".", st.st_mtime_ns, st.st_mode))
+    for root, dirs, files in os.walk(path, followlinks=False):
+        dirs.sort()
+        files.sort()
+        for name in dirs + files:
+            p = os.path.join(root, name)
+            st = os.lstat(p)
+            out.append((os.path.relpath(p, path), st.st_mtime_ns, st.st_mode))
+    return out
+
+
+def _chmod_tree(path, mode_fn):
+    path = os.fspath(path)
+    for root, dirs, files in os.walk(path, followlinks=False, topdown=False):
+        for name in files + dirs:
+            p = os.path.join(root, name)
+            if not os.path.islink(p):
+                with contextlib.suppress(OSError):
+                    os.chmod(p, mode_fn(os.lstat(p).st_mode))
+    if not os.path.islink(path):
+        with contextlib.suppress(OSError):
+            os.chmod(path, mode_fn(os.lstat(path).st_mode))
+
+
+def git_dir_readonly(test, repo):
+    """chmod a-w the git common dir. Skip as root. Restores u+rwx on cleanup."""
+    if os.geteuid() == 0:
+        test.skipTest("running as root")
+    raw = git(repo, "rev-parse", "--git-common-dir").decode().strip()
+    gitdir = os.path.realpath(raw if os.path.isabs(raw) else os.path.join(str(repo), raw))
+    _chmod_tree(gitdir, lambda m: m & ~0o222)
+    before = snapshot_tree(gitdir)
+    test.addCleanup(_chmod_tree, gitdir, lambda m: m | stat.S_IRWXU)
+    return gitdir, before
+
+
 _LIVE = set()  # this run's tmpdir() dirs not yet removed; swept at exit if a run is interrupted
 
 

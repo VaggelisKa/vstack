@@ -1,4 +1,5 @@
-"""Read babysit's result for one PR from <git-common-dir>/vstack/<pr>/babysit.json.
+"""Read babysit's result for one PR from .vstack/<pr>/babysit.json at the
+current worktree's toplevel.
 
 Usage: python3 -I read-result.py --pr N --expect-head-sha SHA --expect-base-sha SHA
 
@@ -18,7 +19,7 @@ whole file is also checked as
 write-result.py checks it (it's loaded from this folder), so a missing field,
 wrong type or contradiction such as a status the rest doesn't support is
 refused (exit 2); only unknown fields are ignored. The folder is found as
-write-result.py finds it, and a symlinked vstack, <pr> folder or file is
+write-result.py finds it, and a symlinked .vstack, <pr> folder or file is
 refused. The file is a cache, not an attestation: never merge on it alone.
 
 To import it, load this file with importlib.util.spec_from_file_location and

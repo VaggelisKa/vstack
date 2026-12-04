@@ -1,9 +1,9 @@
 # Result file (schema v1)
 
 Read this when you write the result file (step 7). `scripts/write-result.py`
-checks the JSON and writes it to `vstack/<pr>/review.json` inside
-`git rev-parse --git-common-dir`, where it can't be committed and every
-worktree of the repo sees it. Only PR scopes get one; for other scopes, print
+checks the JSON and writes it to `.vstack/<pr>/review.json` at
+`git rev-parse --show-toplevel`, ignored by its own `.gitignore`. Each
+worktree has its own copy. Only PR scopes get one; for other scopes, print
 the same JSON in the chat instead. Outside a git repo the script refuses (exit 2).
 
 ```json

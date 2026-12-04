@@ -28,7 +28,8 @@ REASONS = (
     "conflicts", "draft", "hold_label", "not_open", "needs_review", "escalated", "cap_reached", "oscillation",
     "no_progress", "security_blocker", "ci_unreproducible", "conflict_judgement", "design_change", "scope_change",
     "merge_unsupported_host", "merge_failed", "not_settled", "claimed_items", "conflicting_fixer", "stale_claim",
-    "unknown",
+    "peer_state_invalid", "unknown",
+
 )
 
 HERE = os.path.dirname(os.path.abspath(__file__))

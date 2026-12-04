@@ -1,5 +1,5 @@
-"""Shared code for the per-PR result files, <git-common-dir>/vstack/<pr>/<skill>.json,
-that review and babysit write and other skills read.
+"""Shared code for the per-PR result files, .vstack/<pr>/<skill>.json at the
+current worktree's toplevel, that review and babysit write and other skills read.
 
 A skill's write-result.py declares SKILL, its FIELDS (built from the
 combinators below), its consistent() rules and any computed fields, and hands
@@ -14,6 +14,7 @@ this file is loaded by path with importlib.util.spec_from_file_location from
 import argparse
 import datetime
 import errno
+import importlib.util
 import json
 import os
 import re
@@ -21,6 +22,11 @@ import secrets
 import stat
 import subprocess
 import sys
+
+_sr_spec = importlib.util.spec_from_file_location(
+    "vstack_state_root", os.path.join(os.path.dirname(os.path.abspath(__file__)), "state_root.py"))
+sr = importlib.util.module_from_spec(_sr_spec)
+_sr_spec.loader.exec_module(sr)
 
 SCHEMA_VERSION = 1
 MAX_BYTES = 1024 * 1024
@@ -185,13 +191,13 @@ def git(*args, cwd=None):
     return run_git(args, Usage, cwd)
 
 
-def common_dir(err=Usage, not_repo="not in a git repository: nothing written"):
-    r = run_git(["rev-parse", "--git-common-dir"], err)
-    if r.returncode == 0 and r.stdout.strip():
-        return os.path.realpath(os.path.join(os.getcwd(), r.stdout.rstrip("\n")))
-    if r.returncode == 128 and "not a git repository" in r.stderr:
-        raise err(not_repo)
-    raise err(f"can't find the git common dir: git exited {r.returncode}")
+def state_root(err=Usage, not_repo="not in a git repository: nothing written"):
+    try:
+        return sr.root()
+    except sr.Error as e:
+        if str(e) == "not a git repository":
+            raise err(not_repo)
+        raise err(str(e))
 
 
 def check_commit(opt, sha):
@@ -247,9 +253,15 @@ def open_dir(name, parent, shown):
         os.mkdir(name, 0o700, dir_fd=parent)
     except FileExistsError:
         pass
+    except OSError as e:
+        if sr.write_blocked(e):
+            raise Usage(sr.ROOT_HINT)
+        raise
     try:
         return os.open(name, DIR_FLAGS, dir_fd=parent)
     except OSError as e:
+        if sr.write_blocked(e):
+            raise Usage(sr.ROOT_HINT)
         if e.errno in (errno.ELOOP, errno.EMLINK, errno.ENOTDIR):
             raise Usage(f"refusing: {shown} is a symlink or not a directory")
         raise
@@ -307,16 +319,20 @@ class Writer:
         return errs
 
     def write(self, top, r):
+        try:
+            sr.ensure(top)
+        except sr.Error as e:
+            raise Usage(str(e))
         fds = []
         try:
             fds.append(os.open(top, os.O_RDONLY | os.O_DIRECTORY))
-            fds.append(open_dir("vstack", fds[-1], "vstack"))
-            fds.append(open_dir(str(r["pr"]), fds[-1], f"vstack/{r['pr']}"))
+            fds.append(open_dir(".vstack", fds[-1], ".vstack"))
+            fds.append(open_dir(str(r["pr"]), fds[-1], f".vstack/{r['pr']}"))
             replace(fds[-1], f"{self.skill}.json", (json.dumps(r, indent=2) + "\n").encode())
         finally:
             for fd in fds:
                 os.close(fd)
-        return os.path.join(top, "vstack", str(r["pr"]), f"{self.skill}.json")
+        return os.path.join(top, ".vstack", str(r["pr"]), f"{self.skill}.json")
 
     def main(self):
         ap = argparse.ArgumentParser(prog="write-result.py")
@@ -331,7 +347,7 @@ class Writer:
                 if not PR_ARG.fullmatch(a.pr) or int(a.pr) > MAX_PR:
                     raise Usage("--pr must be a positive integer")
                 given["pr"] = int(a.pr)
-            top = common_dir()
+            top = state_root()
             for k, opt in SHA_OPTS.items():
                 check_commit(opt, getattr(a, k))
                 given[k] = getattr(a, k)
@@ -361,7 +377,7 @@ class Reader:
 
     @staticmethod
     def merge_base(top, base, head):
-        r = run_git(["--git-dir", top, "merge-base", "--all", base, head], Unusable)
+        r = run_git(["-C", top, "merge-base", "--all", base, head], Unusable)
         if r.returncode not in (0, 1):
             raise Unsupported(f"can't recompute merge_base: git exited {r.returncode} (fetch the head and base first)")
         shas = r.stdout.split()
@@ -371,11 +387,11 @@ class Reader:
         return shas[0]
 
     def load(self, top, pr):
-        shown = f"vstack/{pr}/{self.skill}.json"
+        shown = f".vstack/{pr}/{self.skill}.json"
         fds = []
         try:
             fds.append(os.open(top, os.O_RDONLY | os.O_DIRECTORY))
-            for name in ("vstack", str(pr)):
+            for name in (".vstack", str(pr)):
                 fds.append(os.open(name, DIR_FLAGS, dir_fd=fds[-1]))
             fd = os.open(f"{self.skill}.json", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fds[-1])
             with os.fdopen(fd, "rb") as f:
@@ -404,7 +420,7 @@ class Reader:
         for name, sha in (("expect_head_sha", expect_head_sha), ("expect_base_sha", expect_base_sha)):
             if not is_sha(sha):
                 raise Unusable(f"{name} must be a full SHA, 40 or 64 lowercase hex characters")
-        top = top or common_dir(Unusable, "not in a git repository")
+        top = top or state_root(Unusable, "not in a git repository")
         r = self.load(top, pr)
         if not isinstance(r, dict):
             raise Unsupported("the result is not a JSON object")
@@ -420,7 +436,7 @@ class Reader:
                 raise Unsupported(f"{k} is missing or not a full SHA")
         errs = self.validate(r, strict=False)
         if errs:
-            raise Unsupported(f"vstack/{pr}/{self.skill}.json fails validation:" + listed(errs))
+            raise Unsupported(f".vstack/{pr}/{self.skill}.json fails validation:" + listed(errs))
         if r["head_sha"] != expect_head_sha:
             raise Stale(f"stale: written for head {r['head_sha']}, the PR head is {expect_head_sha}", r)
         if r["base_sha"] != expect_base_sha:

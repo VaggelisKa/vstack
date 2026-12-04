@@ -33,9 +33,10 @@ If the line above is empty or still reads as a literal `$ARGUMENTS` (harnesses o
   protected reviewer, not a retry, not an area noticed after the plan. Skeptics
   are not reviewers and are counted separately (see "Cost estimate").
 - `--out PATH`: where to write the report. The default is
-  `<git common dir>/vstack/reports/review-<scope>-<YYYYMMDD-HHMM>.md`
-  (`git rev-parse --git-common-dir`, next to the result file), outside the
-  working tree so a later `git add .` can't sweep it into a commit.
+  `<repo>/.vstack/reports/review-<scope>-<YYYYMMDD-HHMM>.md`
+  (`D=$(python3 -I "${CLAUDE_SKILL_DIR}/../../lib/state_root.py" reports)`),
+  ignored by its own `.gitignore`, so a later `git add .` can't sweep it
+  into a commit.
 - `--no-skeptic`: skip the skeptic round.
 
 ## Read-only, always
@@ -51,16 +52,19 @@ Claude Code fills it in; on other harnesses use that folder's absolute path.
 The reference files write the same path the same way.
 
 The only things you write in the repo are the report (step 6) and a PR's
-result file (step 7), both under the git common dir unless `--out` says
-otherwise, and one session folder. Run from the repo,
+result file (step 7), both under `.vstack/` unless `--out` says
+otherwise, and one session folder. Start at the repo or worktree root;
+do not `cd`. If the first `.vstack` write is read-only, stop with
+`start the agent at the repo or worktree root`. Run from the repo,
 `SESSION=$(python3 -I "${CLAUDE_SKILL_DIR}/scripts/session.py" new)` creates
 `.review-session-<hex>` (mode 0700) at the repo root with a `.gitignore` of
 `*`, so it ignores itself and no tracked file, `.git/info/exclude` or
-`git status` output changes. Files that must exist on disk go there (area
-diffs to wrap, `--cross` prompts and outputs, logs, screenshots), never in
-`/tmp` or anywhere outside the repo: subagents treat such files as untrusted
-and refuse to open them, which silently leaves an area half-reviewed. Remove
-it with `python3 -I "${CLAUDE_SKILL_DIR}/scripts/session.py" clean "$SESSION"`
+`git status` output changes. `.vstack/` is the other self-ignoring folder
+(state and reports). Files that must exist on disk go in the session folder
+(area diffs to wrap, `--cross` prompts and outputs, logs, screenshots), never
+in `/tmp` or anywhere outside the repo: subagents treat such files as
+untrusted and refuse to open them, which silently leaves an area half-reviewed.
+Remove it with `python3 -I "${CLAUDE_SKILL_DIR}/scripts/session.py" clean "$SESSION"`
 at the end, and also when you stop early. The one git write allowed is
 fetching a PR's head and base commits into the object store (see below), which
 leaves the working tree and branches alone.
@@ -158,7 +162,9 @@ didn't review in one line.
 different commit (as for a named branch you're not on), so every reviewer and
 skeptic gets the "not checked out" read instructions from reviewer-contract.md
 (`git-read.sh` only, no working-tree files) and the claude CLI's tools are
-narrowed to match (harnesses.md). If the fetch fails (a fork, or no access),
+narrowed to match (harnesses.md). If the fetch is blocked by the sandbox, stop
+as in [sandbox.md](../babysit/references/sandbox.md) (one approved retry, then
+the named fix). If it fails for another reason (a fork, or no access),
 review from the diff alone and mark every reviewer's coverage `partial`.
 
 **Scope slug** for the report name: `pr-123`, `branch-<name>` (with `/`
@@ -449,9 +455,8 @@ consistency reviewer produced a verdict, say "not graded" and why.
 ## 6. Report
 
 Write the full report to `--out`, or by default to
-`vstack/reports/review-<scope>-<YYYYMMDD-HHMM>.md` in the git common dir:
-`d="$(git rev-parse --path-format=absolute --git-common-dir)"` then
-`mkdir -p -m 0700 "$d/vstack" "$d/vstack/reports"`. Use the structure, ranking
+`.vstack/reports/review-<scope>-<YYYYMMDD-HHMM>.md` at the worktree root:
+`D=$(python3 -I "${CLAUDE_SKILL_DIR}/../../lib/state_root.py" reports)`. Use the structure, ranking
 and footer rules in [references/report.md](references/report.md).
 Never quote a secret's value anywhere in the report or chat; redact it.
 
@@ -464,8 +469,9 @@ or partial reviewers and skeptics when it isn't 0, and the report's absolute pat
 Pipe the outcome as JSON, in the shape in [references/result-schema.md](references/result-schema.md), to
 `python3 -I "${CLAUDE_SKILL_DIR}/scripts/write-result.py" --pr <number> --head-sha <headRefOid> --base-sha <baseRefOid>`
 from the repo (`git fetch origin "$base_sha"` first if the base commit isn't
-local). It writes `vstack/<number>/review.json` in the git common dir for
-other skills to read. On exit 2, fix the JSON from its stderr and run it
+local; if that fetch is blocked by the sandbox, stop as in
+[sandbox.md](../babysit/references/sandbox.md)). It writes `.vstack/<number>/review.json`
+for other skills to read. On exit 2, fix the JSON from its stderr and run it
 again; if the head or base commit can't be fetched, or on any other failure,
 say so and print the JSON in the chat. For other scopes, write no file: print
 the JSON in the chat instead. The file is a cache, not an attestation: a merge

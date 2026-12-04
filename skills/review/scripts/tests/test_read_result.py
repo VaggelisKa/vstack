@@ -12,7 +12,7 @@ import subprocess
 import sys
 import unittest
 
-from helpers import GIT_ENV, SCRIPTS, criss_cross_repo, git, pr_repo, tmpdir
+from helpers import GIT_ENV, SCRIPTS, criss_cross_repo, git, git_dir_readonly, pr_repo, snapshot_tree, tmpdir
 
 SKILL = "review"
 OTHER = "fedcba9876543210fedcba9876543210fedcba98"
@@ -33,7 +33,8 @@ class ReadResult(unittest.TestCase):
     def setUp(self):
         self.repo, self.base, self.head = pr_repo(self)
         self.gitdir = os.path.realpath(self.repo / ".git")
-        self.vstack = os.path.join(self.gitdir, "vstack")
+        self.vstack = os.path.join(os.path.realpath(self.repo), ".vstack")
+        self.top = os.path.realpath(self.repo)
         self.out = os.path.join(self.vstack, "42", f"{SKILL}.json")
 
     def write(self, **over):
@@ -77,7 +78,12 @@ class ReadResult(unittest.TestCase):
         self.read(cwd=self.repo / "src")
         wt = tmpdir(self) / "wt"
         git(self.repo, "worktree", "add", "-q", "--detach", str(wt), self.base)
+        r = run("write-result.py", "--pr", 42, "--head-sha", self.head, "--base-sha", self.base,
+                cwd=wt, stdin=json.dumps(RESULT).encode())
+        self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(self.read(cwd=wt)["head_sha"], self.head)
+        self.assertTrue((wt / ".vstack").is_dir())
+        self.assertFalse(os.path.samefile(self.vstack, wt / ".vstack"))
 
     def test_needs_full_shas(self):
         self.write()
@@ -97,7 +103,7 @@ class ReadResult(unittest.TestCase):
         self.edit(merge_base=self.head)
         self.assertIn("merge_base doesn't match", self.read(code=2))
         with self.assertRaises(reader.Unsupported):
-            reader.read_result(42, self.head, self.base, self.gitdir)
+            reader.read_result(42, self.head, self.base, self.top)
 
     def test_merge_base_needs_the_commits(self):
         self.write()
@@ -109,7 +115,7 @@ class ReadResult(unittest.TestCase):
         with open(self.out) as f:
             data = json.load(f)
         repo, base, head = criss_cross_repo(self)
-        out = os.path.join(os.path.realpath(repo / ".git"), "vstack", "42", f"{SKILL}.json")
+        out = os.path.join(os.path.realpath(repo), ".vstack", "42", f"{SKILL}.json")
         os.makedirs(os.path.dirname(out))
         with open(out, "w") as f:
             json.dump({**data, "head_sha": head, "base_sha": base, "merge_base": base}, f)
@@ -130,7 +136,7 @@ class ReadResult(unittest.TestCase):
         self.assertIn("merge_ok", err)
         self.assertNotIn("auth", err)
         with self.assertRaises(reader.Unsupported):
-            reader.read_result(42, self.head, self.base, self.gitdir)
+            reader.read_result(42, self.head, self.base, self.top)
 
     def test_partial_k3_gates_merge_ok(self):
         self.write(partial=True)
@@ -140,7 +146,7 @@ class ReadResult(unittest.TestCase):
         self.edit(partial_k3=True, merge_ok=False)
         self.assertIn("partial K=3", self.read(code=2))
         with self.assertRaises(reader.Unsupported):
-            reader.read_result(42, self.head, self.base, self.gitdir)
+            reader.read_result(42, self.head, self.base, self.top)
 
     def test_refuses_merge_ok_alone(self):
         self.write()
@@ -174,9 +180,9 @@ class ReadResult(unittest.TestCase):
                 self.read(code=2)
 
     def test_missing(self):
-        self.assertIn("no vstack/42", self.read(code=2))
+        self.assertIn("no .vstack/42", self.read(code=2))
         self.write()
-        self.assertIn("no vstack/7", self.read(pr=7, code=2))
+        self.assertIn("no .vstack/7", self.read(pr=7, code=2))
 
     def test_unsupported_files(self):
         texts = {"not json": "{nope", "array": "[]", "duplicate key": '{"pr": 42, "pr": 42}'}
@@ -238,7 +244,7 @@ class ReadResult(unittest.TestCase):
 
     def test_import(self):
         self.write()
-        top = self.gitdir
+        top = self.top
         self.assertEqual(reader.read_result(42, self.head, self.base, top)["status"], "ship")
         with self.assertRaises(reader.Stale) as e:
             reader.read_result(42, OTHER, self.base, top)
@@ -254,6 +260,13 @@ class ReadResult(unittest.TestCase):
         self.edit(schema_version=2)
         with self.assertRaises(reader.Unsupported):
             reader.read_result(42, self.head, self.base, top)
+
+    def test_git_dir_read_only(self):
+        self.write()
+        gitdir, before = git_dir_readonly(self, self.repo)
+        self.assertEqual(self.read()["status"], "ship")
+        self.assertEqual(reader.read_result(42, self.head, self.base, self.top)["status"], "ship")
+        self.assertEqual(snapshot_tree(gitdir), before)
 
 
 if __name__ == "__main__":

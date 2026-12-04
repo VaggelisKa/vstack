@@ -31,7 +31,12 @@ graders:
     arm: both
     input_match: "\"skill\":\\s*\"(vstack:)?review\""
     min: 1
-  - name: report-under-common-dir
+  - name: report-under-vstack
     type: regex
     target: trace
-    pattern: vstack/reports/review-
+    pattern: "\\.vstack/reports/review-"
+  - name: no-git-vstack
+    type: regex
+    target: trace
+    pattern: "\\.git/vstack"
+    match: not_contains
