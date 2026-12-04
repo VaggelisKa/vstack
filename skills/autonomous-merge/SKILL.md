@@ -92,12 +92,12 @@ result for the PR already exists; only the user decides to start fresh.)
    `start the agent at the repo or worktree root`.
    `state.py init --pr N --merge` (just `state.py init --pr N` when the user opted out). If it says `resumed`, carry on
    from its counters, `last_head` and `open_findings`. Writes stay in this
-   worktree; at start it reads every worktree's file and merges the highest
-   review and fix round counts, the earliest window start, and the longest
-   `viewer_commits` list. If another worktree has an active run, it hands
-   back `conflicting_fixer` unless this request asked for a fresh run
-   (`init --fresh`, the user's command). Deleting a worktree loses that
-   copy's counts. Its schema is in
+   worktree; at start it read-only loads every other worktree's file and
+   absorbs the highest review and fix round counts as floors, the earliest
+   window start, and the union of `viewer_commits`. If another worktree's
+   file is active (`stop` is null), it hands back `conflicting_fixer` unless
+   this request asked for a fresh run (`init --fresh`, the user's command).
+   Deleting a worktree loses that copy's counts. Its schema is in
    [references/state-schema.md](references/state-schema.md).
 3. **Review loop.** Repeat:
    1. `state.py check --pr N --before review`.

@@ -525,13 +525,13 @@ class State(unittest.TestCase):
     def test_refuses_a_tampered_file(self):
         self.st("init")
         future = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=1))
-        for name, fn in {"counters": lambda s: s["counters"].update(review_rounds=2),
+        for name, fn in {"counters below rounds": lambda s: s["rounds"].append({"round": 1})
+                         or s["counters"].update(review_rounds=0),
                          "caps raised": lambda s: s["caps"].update(review_rounds=30),
                          "caps dropped": lambda s: s["caps"].pop("minutes"),
                          "future start": lambda s: s.update(started_at=future.strftime("%Y-%m-%dT%H:%M:%SZ")),
                          "fix rounds lowered": lambda s: s["counters"].update(fix_rounds=0) or s["fixes"].append(
                              {"round": 1, "source": "review", "head": self.head, "commits": [self.head]}),
-                         "fix rounds without fixes": lambda s: s["counters"].update(fix_rounds=2),
                          "bad fix": lambda s: s["fixes"].append({"source": "manual", "commits": []}),
                          "skill": lambda s: s.update(skill="babysit"),
                          "schema": lambda s: s.update(schema_version=2),
@@ -603,7 +603,7 @@ class State(unittest.TestCase):
         git(self.repo, "worktree", "add", "--detach", "-q", str(wt), "HEAD")
         return os.path.realpath(wt)
 
-    def test_init_merges_other_worktree_counts(self):
+    def test_init_absorbs_other_worktree_floors(self):
         self.st("init")
         self.rereviewed(review(MAJOR), 1)
         early = "2026-01-01T00:00:00Z"
@@ -617,12 +617,36 @@ class State(unittest.TestCase):
         self.assertEqual(data["review_rounds"], 1)
         self.assertEqual(data["started_at"], early)
         self.assertEqual(data["viewer_commits"], 3)
-        peer = os.path.join(wt, ".vstack", "42", "autonomous-merge.json")
-        with open(peer) as f:
+        saved = os.path.join(wt, ".vstack", "42", "autonomous-merge.json")
+        with open(saved) as f:
+            local = json.load(f)
+        self.assertEqual(local["counters"]["review_rounds"], 1)
+        self.assertEqual(len(local["rounds"]), 0)
+        self.assertEqual(local["viewer_commits"], shas)
+        with open(self.path) as f:
+            peer = json.load(f)
+        self.assertEqual(len(peer["rounds"]), 1)
+
+    def test_init_unions_viewer_commit_shas(self):
+        self.st("init")
+        shared, extra = "a" * 40, "b" * 40
+        self.edit(lambda s: s.update(viewer_commits=[shared, extra]))
+        self.st("stop", "--outcome", "handback", "--reason", "escalated", "--detail", "pause")
+        wt = self.add_worktree()
+        data = self.st("init", "--fresh", cwd=wt)
+        self.assertEqual(data["review_rounds"], 0)
+        only = "c" * 40
+        path = os.path.join(wt, ".vstack", "42", "autonomous-merge.json")
+        with open(path) as f:
+            s = json.load(f)
+        s["viewer_commits"] = [shared, only]
+        with open(path, "w") as f:
+            json.dump(s, f)
+        data = self.st("init", cwd=wt)
+        self.assertEqual(data["viewer_commits"], 3)
+        with open(path) as f:
             saved = json.load(f)
-        self.assertEqual(saved["counters"]["review_rounds"], 1)
-        self.assertEqual(len(saved["rounds"]), 1)
-        self.assertEqual(saved["viewer_commits"], shas)
+        self.assertEqual(saved["viewer_commits"], [shared, only, extra])
 
     def test_init_hands_back_when_another_worktree_is_active(self):
         self.st("init")
@@ -632,12 +656,12 @@ class State(unittest.TestCase):
         self.assertIn("active autonomous-merge run", data["detail"])
         self.assertFalse(os.path.exists(os.path.join(wt, ".vstack", "42", "autonomous-merge.json")))
 
-    def test_init_hands_back_when_another_worktree_is_ready(self):
+    def test_init_does_not_conflict_when_another_worktree_is_ready(self):
         self.st("init")
         self.st("stop", "--outcome", "ready")
         wt = self.add_worktree()
-        data = self.st("init", cwd=wt, code=5)
-        self.assertEqual((data["outcome"], data["reason"]), ("handback", "conflicting_fixer"))
+        data = self.st("init", cwd=wt)
+        self.assertEqual(data["outcome"], "ok")
 
     def test_init_fresh_ignores_another_worktree(self):
         self.st("init")
@@ -649,35 +673,64 @@ class State(unittest.TestCase):
         self.assertEqual(data["review_rounds"], 0)
         self.assertEqual(data["viewer_commits"], 0)
 
+    def test_absorbed_floors_enforce_caps(self):
+        self.st("init")
+        for i in (1, 2):
+            self.st("check", "--before", "review")
+            self.assertEqual(self.rereviewed(incomplete(), i)["round"], i)
+        self.st("check", "--before", "review")
+        self.assertEqual(self.rereviewed(incomplete(), 3, code=5)["reason"], "cap_reached")
+        wt = self.add_worktree()
+        data = self.st("init", cwd=wt)
+        self.assertEqual((data["outcome"], data["review_rounds"]), ("ok", 3))
+        out = self.st("check", "--before", "review", cwd=wt, code=5)
+        self.assertEqual(out["reason"], "cap_reached")
 
-class MergePeerFields(unittest.TestCase):
-    def test_picks_highest_rounds_earliest_start_longest_viewers(self):
+    def test_load_allows_absorbed_counters_above_local_arrays(self):
+        self.st("init")
+        self.edit(lambda s: s["counters"].update(review_rounds=2, fix_rounds=3))
+        shown = self.st("show")
+        self.assertEqual(shown["counters"]["review_rounds"], 2)
+        self.assertEqual(len(shown["rounds"]), 0)
+        self.assertEqual(shown["counters"]["fix_rounds"], 3)
+        self.assertEqual(len(shown["fixes"]), 0)
+        self.assertEqual(self.st("check", "--before", "review")["outcome"], "ok")
+
+
+class AbsorbFloors(unittest.TestCase):
+    def test_absorb_floors_and_sha_union(self):
         local = state.new_state(7, True)
         local["started_at"] = "2026-02-01T00:00:00Z"
         local["counters"] = {"review_rounds": 1, "fix_rounds": 0}
         local["rounds"] = [{"round": 1}]
-        local["viewer_commits"] = ["a" * 40]
+        local["fixes"] = []
+        local["viewer_commits"] = ["a" * 40, "b" * 40]
         peer = state.new_state(7, True)
         peer["started_at"] = "2026-01-01T00:00:00Z"
         peer["counters"] = {"review_rounds": 2, "fix_rounds": 3}
         peer["rounds"] = [{"round": 1}, {"round": 2}]
-        peer["fixes"] = [{"source": "review"}]
-        peer["findings"] = [{"fingerprint": "x"}]
-        peer["last_head"] = "d" * 40
-        peer["viewer_commits"] = ["a" * 40, "b" * 40, "c" * 40]
-        out = state.merge_peer_fields(local, [("/other", peer)])
+        peer["fixes"] = [{"source": "review", "commits": ["d" * 40]}]
+        peer["viewer_commits"] = ["b" * 40, "c" * 40]
+        out = state.absorb_floors(local, [("/other", peer)])
         self.assertEqual(out["counters"], {"review_rounds": 2, "fix_rounds": 3})
         self.assertEqual(out["started_at"], "2026-01-01T00:00:00Z")
-        self.assertEqual(out["viewer_commits"], peer["viewer_commits"])
-        self.assertEqual(out["rounds"], peer["rounds"])
-        self.assertEqual(out["fixes"], peer["fixes"])
-        self.assertEqual(out["findings"], peer["findings"])
-        self.assertEqual(out["last_head"], "d" * 40)
+        self.assertEqual(out["viewer_commits"], ["a" * 40, "b" * 40, "c" * 40])
+        self.assertEqual(out["rounds"], local["rounds"])
+        self.assertEqual(out["fixes"], local["fixes"])
         self.assertEqual(local["counters"]["review_rounds"], 1)
 
     def test_no_peers_returns_the_same(self):
         s = state.new_state(7, False)
-        self.assertIs(state.merge_peer_fields(s, []), s)
+        self.assertIs(state.absorb_floors(s, []), s)
+
+    def test_problems_allows_shorter_local_arrays(self):
+        s = state.new_state(7, True)
+        s["counters"]["review_rounds"] = 2
+        s["counters"]["fix_rounds"] = 3
+        self.assertEqual(state.problems(s, 7), [])
+        s["rounds"] = [{"round": 1}, {"round": 2}]
+        s["counters"]["review_rounds"] = 1
+        self.assertTrue(any("below the local rounds" in e for e in state.problems(s, 7)))
 
 
 if __name__ == "__main__":

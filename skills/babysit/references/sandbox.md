@@ -27,11 +27,11 @@ auth and branch-protection errors.
 | Class | Match (any one) |
 |---|---|
 | `git-readonly` | A path under `git rev-parse --git-dir` or `--git-common-dir` (Git may print a relative `.git/...` path) **and** `Read-only file system` (Linux) or `Operation not permitted` (macOS Seatbelt) |
-| `network-blocked` | `CODEX_SANDBOX_NETWORK_DISABLED` is `1` **and** (`error connecting to` (any host), `Could not resolve host`, `Network is unreachable`, `Failed to connect to`) |
+| `network-blocked` | A sandbox sign **and** (`error connecting to` (any host), `Could not resolve host`, `Network is unreachable`, `Failed to connect to`). The sign is `CODEX_SANDBOX_NETWORK_DISABLED=1`. On macOS, `CODEX_SANDBOX=seatbelt` is an additional sign if present. `CODEX_SANDBOX` is not set on Linux; do not treat its absence as a sign. |
 
-If stderr looks like a connect failure but `CODEX_SANDBOX_NETWORK_DISABLED`
-is not `1`, it is **offline or GitHub unreachable**: print the raw error,
-retry the command once, and do not suggest a sandbox fix.
+If stderr looks like a connect failure and neither sign is set, it is
+**offline or GitHub unreachable**: print the raw error, retry the command
+once, and do not suggest a sandbox fix.
 
 Babysit's first git write is `gh pr checkout` in Setup step 3, and its first
 network call is `gh pr view` in step 1. A blocked sandbox stops the run
@@ -41,8 +41,8 @@ before any fix round.
 
 1. Run the command normally (one command, never a compound command or a
    script).
-2. If stderr matches `git-readonly`, or `network-blocked` with
-   `CODEX_SANDBOX_NETWORK_DISABLED=1`, request the harness's own per-command
+2. If stderr matches `git-readonly`, or `network-blocked` (a sandbox sign
+   as in the table), request the harness's own per-command
    escalation **once**, with a justification naming the class. Codex:
    `sandbox_permissions: "require_escalated"`. Other harnesses: their own
    escalation prompt. Never request it for a second try, and never loop.

@@ -62,7 +62,7 @@ and `gh pr merge --match-head-commit` are older). Check with `gh --version`.
 Start at the repo or worktree root; do not `cd`. If the first `.vstack`
 write is read-only, stop with `start the agent at the repo or worktree root`.
 
-1. Resolve the PR and repo: `gh pr view <pr> --json number,url,author,headRefName,baseRefName,headRefOid,baseRefOid,state,isDraft,isCrossRepository`. If `gh` is blocked by the sandbox, stop as in [references/sandbox.md](references/sandbox.md) (`network-blocked` only when `CODEX_SANDBOX_NETWORK_DISABLED` is `1`; otherwise offline or GitHub unreachable).
+1. Resolve the PR and repo: `gh pr view <pr> --json number,url,author,headRefName,baseRefName,headRefOid,baseRefOid,state,isDraft,isCrossRepository`. If `gh` is blocked by the sandbox, stop as in [references/sandbox.md](references/sandbox.md) (`network-blocked` only when `CODEX_SANDBOX_NETWORK_DISABLED` is `1`, or on macOS `CODEX_SANDBOX=seatbelt`; otherwise offline or GitHub unreachable).
 2. **Fork PRs run untrusted code.** If `isCrossRepository` is `true`, or the
    field can't be read, the head is a fork's code. Running the repo's tests
    would run a stranger's package scripts, conftest and git hooks. So never

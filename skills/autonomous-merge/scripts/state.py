@@ -26,13 +26,15 @@ Usage: python3 -I state.py <command> --pr N [options]
   reset                          delete the state file
 
 `reset`, `init --continue` and `init --fresh` are for the user only: the model
-never runs them. Writes stay in this worktree. At start, init reads every
-worktree's file (`git worktree list --porcelain`) and merges the highest
-review and fix round counts, the earliest started_at, and the longest
-viewer_commits list. If another worktree has an active run, it hands back
-conflicting_fixer unless --fresh. Deleting a worktree loses that copy's
-counts. With no state file, init refuses (escalated) when review.json
-or babysit.json already exists for the PR, unless --fresh.
+never runs them. Writes stay in this worktree. At start, init read-only loads
+every other worktree's file (`git worktree list --porcelain`) and absorbs
+the highest review and fix round counts as floors, the earliest started_at,
+and the union of viewer_commits (each SHA once). Local rounds and fixes
+arrays may be shorter than those floors. If another worktree's file is
+active (stop is null), it hands back conflicting_fixer unless --fresh.
+Deleting a worktree loses that copy's counts. With no state file, init
+refuses (escalated) when review.json or babysit.json already exists for
+the PR, unless --fresh.
 
 A round is clean when review's merge_ok is true (Ship: no blocker, no major,
 no unreviewed area) and it has no blocker or major. Caps: 3 review rounds, 6
@@ -170,27 +172,34 @@ def peer_states(top, pr):
 
 
 def is_active_run(s):
-    st = s.get("stop")
-    return st is None or (isinstance(st, dict) and st.get("outcome") == "ready")
+    return s.get("stop") is None
 
 
-def merge_peer_fields(s, peers):
+def union_shas(*lists):
+    seen, out = set(), []
+    for lst in lists:
+        for sha in lst or []:
+            if sha not in seen:
+                seen.add(sha)
+                out.append(sha)
+    return out
+
+
+def listed_fix_rounds(s):
+    return sum(1 if f["source"] == "review" else len(f["commits"]) for f in s["fixes"])
+
+
+def absorb_floors(s, peers):
     if not peers:
         return s
     others = [p for _, p in peers]
     all_s = [s, *others]
-    rev_src = max(all_s, key=lambda x: x["counters"]["review_rounds"])
-    fix_src = max(all_s, key=lambda x: x["counters"]["fix_rounds"])
-    view_src = max(all_s, key=lambda x: len(x.get("viewer_commits") or []))
     s = dict(s)
     s["counters"] = dict(s["counters"])
-    s["counters"]["review_rounds"] = rev_src["counters"]["review_rounds"]
-    s["counters"]["fix_rounds"] = fix_src["counters"]["fix_rounds"]
+    s["counters"]["review_rounds"] = max(x["counters"]["review_rounds"] for x in all_s)
+    s["counters"]["fix_rounds"] = max(x["counters"]["fix_rounds"] for x in all_s)
     s["started_at"] = min(x["started_at"] for x in all_s)
-    s["viewer_commits"] = list(view_src.get("viewer_commits") or [])
-    for key in ("rounds", "findings", "last_head", "threads", "ci"):
-        s[key] = rev_src[key]
-    s["fixes"] = fix_src["fixes"]
+    s["viewer_commits"] = union_shas(*(x.get("viewer_commits") or [] for x in all_s))
     return s
 
 
@@ -305,14 +314,14 @@ def problems(s, pr):
     if "viewer_commits" in s and not (isinstance(s["viewer_commits"], list) and all(
             isinstance(x, str) and SHA.fullmatch(x) for x in s["viewer_commits"])):
         errs.append("viewer_commits: must be a list of full SHAs")
-    if not errs and len(s["rounds"]) != counters["review_rounds"]:
-        errs.append("counters.review_rounds doesn't match rounds")
+    if not errs and counters["review_rounds"] < len(s["rounds"]):
+        errs.append("counters.review_rounds is below the local rounds")
     if not errs:
         if not all(f.get("source") in ("review", "babysit") and isinstance(f.get("commits"), list) and f["commits"]
                    and all(isinstance(x, str) and SHA.fullmatch(x) for x in f["commits"]) for f in s["fixes"]):
             errs.append("fixes: each needs a source of review or babysit and its commits")
-        elif counters["fix_rounds"] != sum(1 if f["source"] == "review" else len(f["commits"]) for f in s["fixes"]):
-            errs.append("counters.fix_rounds doesn't match fixes")
+        elif counters["fix_rounds"] < listed_fix_rounds(s):
+            errs.append("counters.fix_rounds is below the local fixes")
     return errs
 
 
@@ -608,12 +617,12 @@ def cmd_init(top, a):
                              f"If a new run should start anyway, run `state.py init --pr {a.pr} --fresh` "
                              "yourself, then rerun autonomous-merge.")
         s = new_state(a.pr, a.merge)
-        s = merge_peer_fields(s, peers)
+        s = absorb_floors(s, peers)
         if (s["counters"]["review_rounds"] or s["counters"]["fix_rounds"]
                 or s.get("viewer_commits")):
             resumed = True
     else:
-        s = merge_peer_fields(s, peers)
+        s = absorb_floors(s, peers)
         st = s["stop"]
         if st and st["outcome"] == "handback" and a.cont:
             s["stop"], s["started_at"] = None, stamp()
