@@ -1,7 +1,7 @@
 ---
 name: lesson
 argument-hint: "[pr] [pdf]"
-description: Turns the current coding session into a short lesson in one offline HTML page: what changed and why, how the underlying tech works one level down, and the concepts behind any PR review comments. Use when the user asks to be taught, walked through, or given a write-up or lesson of what was just done ("teach me what we did", "/lesson 42 pdf"). Prints to PDF from the browser; "pdf" also tries a local headless Chrome. Not for PR descriptions (pr-writing), plans (html-plan) or code review (review).
+description: "Turns the current coding session into a short lesson in one offline HTML page: what changed and why, how the underlying tech works one level down, and the concepts behind any PR review comments. Use when the user asks to be taught, walked through, or given a write-up or lesson of what was just done (\"teach me what we did\", \"/lesson 42 pdf\"). Prints to PDF from the browser; \"pdf\" also tries a local headless Chrome. Not for PR descriptions (pr-writing), plans (html-plan) or code review (review)."
 ---
 
 # lesson
@@ -103,8 +103,10 @@ sections 1 to 4 and Sources only, 350 words at most.
 
 Copy `assets/lesson.html` from this skill's folder to the output path and
 fill it in, replacing every placeholder. The CSS is already inline: no
-`<script>`, no `<link>`, no external URL of any kind. Sections, in order,
-and no other headings:
+`<script>`, no `<link>`, no external URL of any kind. HTML-escape `&`, `<`
+and `>` in every untrusted excerpt you put on the page (quoted comments,
+commit messages, transcript snippets). Sections, in order, and no other
+headings:
 
 1. **Title**: the change and the place, 3 to 8 words. No label line above it.
 2. **What changed**: 2 to 4 sentences about behaviour, each ending in a

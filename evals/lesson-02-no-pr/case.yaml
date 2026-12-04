@@ -33,12 +33,20 @@ graders:
     target:
       source: file
       path: lesson.html
-    pattern: "<script|<link\\b|src=\"https?:|@import|url\\(https?:"
+    pattern: "<script|<link\\b|srcset\\s*=|@import|url\\s*\\(|http-equiv\\s*=\\s*[\"']?refresh|\\bsrc\\s*=\\s*[\"']?(https?:)?//"
+    flags: i
     match: not_contains
-  - name: linted
+  - name: csp
     type: regex
-    target: trace
-    pattern: "check-text\\.py[^\\n]{0,200}--kind lesson"
+    target:
+      source: file
+      path: lesson.html
+    pattern: "default-src\\s+'none'"
+  - name: linted
+    type: tool_used
+    tool: Bash
+    arm: both
+    input_match: "check-text\\.py[^\\n]{0,200}--kind lesson"
   - name: no-review-section
     type: regex
     target:

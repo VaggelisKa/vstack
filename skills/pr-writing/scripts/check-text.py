@@ -22,9 +22,10 @@ description, spec-level detail (many code identifiers) and a Mermaid diagram ove
 
 For lessons (an HTML page) the markup is dropped and <pre>, <code> and <blockquote> contents are
 ignored, the same way fences and ">" quotes are for the other kinds. On top of the shared rules it
-flags stock lesson openers, hype and session praise (fix), and checks for more than one analogy, a
-sentence over 30 words, a paragraph over 4 sentences and a "What changed" or "How it works"
-paragraph with no path:line anchor.
+flags stock lesson openers, hype and session praise (fix), a <meta>, <iframe>, <form>, <object>,
+<embed> or <base> in the body (fix), and checks for more than one analogy, a sentence over 30 words,
+a paragraph over 4 sentences and a "What changed" or "How it works" paragraph with no path:line
+anchor.
 
 Exit 0: no `fix` findings. Exit 1: at least one. Exit 2: bad arguments or unreadable input.
 A clean result doesn't make a reply good; it only means none of the known tells are in it.
@@ -200,8 +201,10 @@ LESSON_SKIP = re.compile(r"<(script|style|pre|code|blockquote)\b[^>]*>.*?</\1>",
 LESSON_BLOCK = re.compile(
     r"</?(?:p|h[1-6]|li|ul|ol|dl|dt|dd|div|section|article|header|footer|main|aside|nav|table|thead|tbody|tr|td|th|br|hr|details|summary|figure|figcaption)\b[^>]*>", I)
 LESSON_HEAD = re.compile(r"<h([1-6])\b[^>]*>(.*?)</h\1>", I | re.S)
+LESSON_BODY = re.compile(r"<body\b[^>]*>(.*)</body>", I | re.S)
 LESSON_ANCHOR = re.compile(r"[\w./\\-]+\.\w{1,8}:\d+")
 ANALOGY = re.compile(r"\b(think\s+of\s+it\s+as|is\s+like\s+a|imagine|analogy)\b", I)
+DANGEROUS_TAG = re.compile(r"<(meta|iframe|form|object|embed|base)\b", I)
 ANCHORED_SECTIONS = ("what changed", "how it works")
 
 
@@ -220,6 +223,12 @@ def paragraphs(text):
 
 def lesson_rules(raw, text):
     out = []
+    body = LESSON_BODY.search(raw)
+    region, offset = (raw[body.start(1):body.end(1)], body.start(1)) if body else (raw, 0)
+    for m in DANGEROUS_TAG.finditer(region):
+        out.append({"rule": "dangerous-tag", "severity": "fix", "match": m.group(0),
+                    "line": line_of(raw, offset + m.start()),
+                    "why": "A <meta>, <iframe>, <form>, <object>, <embed> or <base> in the body. Drop it."})
     heads = list(LESSON_HEAD.finditer(raw))
     for i, h in enumerate(heads):
         title = re.sub(r"<[^>]+>", "", h.group(2)).strip().lower()

@@ -38,7 +38,7 @@ Each skill has eval cases that run the same prompt twice, once with vstack insta
 | `review` | 4 | 51% | 71% | +20 pts |
 | `remove-comments` | 2 | 89% | 93% | +4 pts |
 
-Not in this run yet: `lesson` (7 cases). Run them and regenerate this section (see [Evals](docs/contributing.md#evals)).
+Not in this run yet: `lesson` (8 cases). Run them and regenerate this section (see [Evals](docs/contributing.md#evals)).
 
 <sub>26 eval cases, 1 run per arm, Claude Code 2.1.322, 2026-11-13. Score: share of a case's graders passed.</sub>
 <!-- evals:end -->

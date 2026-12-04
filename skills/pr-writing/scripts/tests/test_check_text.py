@@ -243,6 +243,15 @@ class Lesson(unittest.TestCase):
         works = "<h2>How it works</h2><p>The loop breaks early.</p>"
         self.assertIn("no-anchor", checks(self.page(works), "lesson"))
 
+    def test_dangerous_tags_in_the_body(self):
+        for tag in ("meta", "iframe", "form", "object", "embed", "base"):
+            with self.subTest(tag=tag):
+                self.assertIn("dangerous-tag", rules(self.page(f"<{tag} src=x>"), "lesson"))
+        head = ("<!doctype html><html><head>"
+                "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'\">"
+                "</head><body><p>The loop breaks below 500, src/client.js:17.</p></body></html>")
+        self.assertNotIn("dangerous-tag", rules(head, "lesson"))
+
     def test_clean_lesson_exits_zero(self):
         body = ("<h1>Retrying 5xx Responses in ApiClient</h1>"
                 "<h2>What changed</h2>"

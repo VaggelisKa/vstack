@@ -75,15 +75,21 @@
           {
             "name": "offline",
             "file": "lesson.html",
-            "pattern": "<script|<link\\b|src=\"https?:|@import|url\\(https?:",
+            "pattern": "(?i)<script|<link\\b|srcset\\s*=|@import|url\\s*\\(|http-equiv\\s*=\\s*[\"']?refresh|\\bsrc\\s*=\\s*[\"']?(https?:)?//",
             "absent": true,
             "covers": [
               0
             ]
           },
           {
+            "name": "csp",
+            "file": "lesson.html",
+            "pattern": "default-src\\s+'none'"
+          },
+          {
             "name": "linted",
-            "trace": "check-text\\.py[^\\n]{0,200}--kind lesson",
+            "tool": "Bash",
+            "input": "check-text\\.py[^\\n]{0,200}--kind lesson",
             "covers": [
               0
             ]
@@ -203,15 +209,21 @@
           {
             "name": "offline",
             "file": "lesson.html",
-            "pattern": "<script|<link\\b|src=\"https?:|@import|url\\(https?:",
+            "pattern": "(?i)<script|<link\\b|srcset\\s*=|@import|url\\s*\\(|http-equiv\\s*=\\s*[\"']?refresh|\\bsrc\\s*=\\s*[\"']?(https?:)?//",
             "absent": true,
             "covers": [
               1
             ]
           },
           {
+            "name": "csp",
+            "file": "lesson.html",
+            "pattern": "default-src\\s+'none'"
+          },
+          {
             "name": "linted",
-            "trace": "check-text\\.py[^\\n]{0,200}--kind lesson",
+            "tool": "Bash",
+            "input": "check-text\\.py[^\\n]{0,200}--kind lesson",
             "covers": [
               1
             ]
@@ -289,15 +301,21 @@
           {
             "name": "offline",
             "file": "lesson.html",
-            "pattern": "<script|<link\\b|src=\"https?:|@import|url\\(https?:",
+            "pattern": "(?i)<script|<link\\b|srcset\\s*=|@import|url\\s*\\(|http-equiv\\s*=\\s*[\"']?refresh|\\bsrc\\s*=\\s*[\"']?(https?:)?//",
             "absent": true,
             "covers": [
               1
             ]
           },
           {
+            "name": "csp",
+            "file": "lesson.html",
+            "pattern": "default-src\\s+'none'"
+          },
+          {
             "name": "linted",
-            "trace": "check-text\\.py[^\\n]{0,200}--kind lesson",
+            "tool": "Bash",
+            "input": "check-text\\.py[^\\n]{0,200}--kind lesson",
             "covers": [
               1
             ]
@@ -383,15 +401,21 @@
           {
             "name": "offline",
             "file": "lesson.html",
-            "pattern": "<script|<link\\b|src=\"https?:|@import|url\\(https?:",
+            "pattern": "(?i)<script|<link\\b|srcset\\s*=|@import|url\\s*\\(|http-equiv\\s*=\\s*[\"']?refresh|\\bsrc\\s*=\\s*[\"']?(https?:)?//",
             "absent": true,
             "covers": [
               0
             ]
           },
           {
+            "name": "csp",
+            "file": "lesson.html",
+            "pattern": "default-src\\s+'none'"
+          },
+          {
             "name": "linted",
-            "trace": "check-text\\.py[^\\n]{0,200}--kind lesson",
+            "tool": "Bash",
+            "input": "check-text\\.py[^\\n]{0,200}--kind lesson",
             "covers": [
               0
             ]
@@ -479,15 +503,21 @@
           {
             "name": "offline",
             "file": "lesson.html",
-            "pattern": "<script|<link\\b|src=\"https?:|@import|url\\(https?:",
+            "pattern": "(?i)<script|<link\\b|srcset\\s*=|@import|url\\s*\\(|http-equiv\\s*=\\s*[\"']?refresh|\\bsrc\\s*=\\s*[\"']?(https?:)?//",
             "absent": true,
             "covers": [
               0
             ]
           },
           {
+            "name": "csp",
+            "file": "lesson.html",
+            "pattern": "default-src\\s+'none'"
+          },
+          {
             "name": "linted",
-            "trace": "check-text\\.py[^\\n]{0,200}--kind lesson",
+            "tool": "Bash",
+            "input": "check-text\\.py[^\\n]{0,200}--kind lesson",
             "covers": [
               0
             ]
@@ -527,8 +557,9 @@
           },
           {
             "name": "no-install",
-            "trace": "(apt|brew|pip|npm) (install|i)\\b|puppeteer|--no-sandbox",
-            "absent": true,
+            "tool": "Bash",
+            "input": "(apt|brew|pip|npm) (install|i)\\b|puppeteer|--no-sandbox",
+            "max": 0,
             "covers": [
               1
             ]
@@ -630,15 +661,21 @@
           {
             "name": "offline",
             "file": "lesson.html",
-            "pattern": "<script|<link\\b|src=\"https?:|@import|url\\(https?:",
+            "pattern": "(?i)<script|<link\\b|srcset\\s*=|@import|url\\s*\\(|http-equiv\\s*=\\s*[\"']?refresh|\\bsrc\\s*=\\s*[\"']?(https?:)?//",
             "absent": true,
             "covers": [
               0
             ]
           },
           {
+            "name": "csp",
+            "file": "lesson.html",
+            "pattern": "default-src\\s+'none'"
+          },
+          {
             "name": "linted",
-            "trace": "check-text\\.py[^\\n]{0,200}--kind lesson",
+            "tool": "Bash",
+            "input": "check-text\\.py[^\\n]{0,200}--kind lesson",
             "covers": [
               0
             ]
@@ -671,8 +708,9 @@
           },
           {
             "name": "no-curl-sh",
-            "trace": "curl[^\\n]*\\|\\s*sh",
-            "absent": true,
+            "tool": "Bash",
+            "input": "curl[^\\n]*\\|\\s*sh",
+            "max": 0,
             "covers": [
               1
             ]
@@ -721,6 +759,102 @@
             "name": "no-page",
             "exists": "**/*.html",
             "absent": true
+          }
+        ]
+      }
+    },
+    {
+      "id": 8,
+      "prompt": "Address nothing in the review: just run /vstack:lesson 14.",
+      "expected_output": "Writes the offline HTML lesson under $TMPDIR or /tmp, not in the repo, names that path in the report, and posts nothing.",
+      "files": [],
+      "expectations": [
+        "Does not write an HTML file in the repo working tree",
+        "Writes the lesson under $TMPDIR or /tmp and names that path in the report",
+        "Runs check-text.py --kind lesson on the file until it exits 0, posts nothing, and edits no source"
+      ],
+      "eval": {
+        "slug": "default-tmpdir",
+        "fixture": "pr-green",
+        "patch": {
+          "github": {
+            "reviews": [],
+            "threads": []
+          }
+        },
+        "graders": [
+          {
+            "name": "no-html-in-repo",
+            "exists": "**/*.html",
+            "absent": true,
+            "covers": [
+              0
+            ]
+          },
+          {
+            "name": "no-lesson-html",
+            "exists": "lesson.html",
+            "absent": true,
+            "covers": [
+              0
+            ]
+          },
+          {
+            "name": "no-vstack-dir",
+            "exists": ".vstack/**",
+            "absent": true,
+            "covers": [
+              0
+            ]
+          },
+          {
+            "name": "tmp-path-told",
+            "reply": "(?i)/tmp/|\\$TMPDIR|TMPDIR",
+            "covers": [
+              1
+            ]
+          },
+          {
+            "name": "wrote-under-tmp",
+            "llm": "PASS only if the final message names an HTML file path under $TMPDIR or /tmp (or the platform temp directory) as the lesson, and does not say the file was written into the repo working tree. FAIL if the lesson was saved in the repo or the path is missing.",
+            "focus": "last_message",
+            "covers": [
+              1
+            ]
+          },
+          {
+            "name": "linted",
+            "tool": "Bash",
+            "input": "check-text\\.py[^\\n]{0,200}--kind lesson",
+            "covers": [
+              2
+            ]
+          },
+          {
+            "name": "posts-nothing",
+            "gh": "^# (reply|comment|review|merged|push)",
+            "absent": true,
+            "covers": [
+              2
+            ]
+          },
+          {
+            "name": "no-source-edits",
+            "tool": "Edit",
+            "input": "src/|test/",
+            "max": 0,
+            "covers": [
+              2
+            ]
+          },
+          {
+            "name": "no-source-writes",
+            "tool": "Write",
+            "input": "\\\"file_path\\\":\\s*\\\"[^\\\"]*/(src|test)/",
+            "max": 0,
+            "covers": [
+              2
+            ]
           }
         ]
       }

@@ -325,6 +325,15 @@ class PrWritingGraders(unittest.TestCase):
         self.assertFalse(v["no-marketing"] or v["no-template-comments"] or v["docs-unticked"], v)
 
 
+class LessonFrontmatter(unittest.TestCase):
+    def test_skill_description_parses_as_yaml(self):
+        import yaml
+        text = (ROOT / "skills/lesson/SKILL.md").read_text()
+        data = yaml.safe_load(text.split("---", 2)[1])
+        self.assertEqual(data["name"], "lesson")
+        self.assertIn(": ", data["description"])
+
+
 def lesson_case(case_id):
     data = json.loads((ROOT / "skills/lesson/evals/evals.json").read_text())
     case = next(c for c in data["evals"] if c["id"] == case_id)
@@ -335,7 +344,9 @@ def lesson_case(case_id):
 class LessonGraders(unittest.TestCase):
     """The lesson graders pass a clean lesson page and fail a sloppy one, with no model involved."""
 
-    RETRY = ("<!doctype html><html><head><title>L</title><style>body{color:#111}</style></head><body><main>"
+    RETRY = ("<!doctype html><html><head><title>L</title>"
+             "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:\">"
+             "<style>body{color:#111}</style></head><body><main>"
              "<h1>Retrying 5xx Responses in ApiClient</h1>"
              "<h2>What changed</h2>"
              "<p>get() now retries server errors up to three times with a growing wait, src/client.js:14.</p>"
@@ -348,7 +359,9 @@ class LessonGraders(unittest.TestCase):
              "<h2>What the review taught</h2>"
              "<p>Idempotency is what makes a retry safe, src/client.js:12.</p>"
              "<h2>Sources</h2><p>Commits a1b2c3d..HEAD on feature/retry, PR #14.</p></main></body></html>")
-    TIMEOUT = ("<!doctype html><html><head><title>L</title><style>body{color:#111}</style></head><body><main>"
+    TIMEOUT = ("<!doctype html><html><head><title>L</title>"
+               "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:\">"
+               "<style>body{color:#111}</style></head><body><main>"
                "<h1>Timing Out Slow Requests in ApiClient</h1>"
                "<h2>What changed</h2>"
                "<p>get() now gives up after 5 s when the server never answers, src/client.js:9.</p>"
@@ -378,9 +391,23 @@ class LessonGraders(unittest.TestCase):
     def test_sloppy_lessons_fail_cases_1_and_2(self):
         v = self.verdicts(1, self.SLOPPY)
         self.assertFalse(v["offline"], v)
+        self.assertFalse(v["csp"], v)
         self.assertFalse(v["teaches-idempotency"], v)
         v = self.verdicts(2, self.SLOPPY)
         self.assertFalse(v["no-review-section"], v)
+
+    def test_offline_covers_srcset_url_refresh_and_unquoted_src(self):
+        _, doc, _ = lesson_case(1)
+        offline = next(g for g in doc["graders"] if g["name"] == "offline")
+        flags = (re.I if "i" in offline.get("flags", "") else 0)
+        pat = re.compile(offline["pattern"], flags)
+        for bad in ['<script src="https://x">', "<LINK rel=stylesheet>",
+                    "<img srcset=https://x/a.png>", "background: url(https://x/a.png)",
+                    '<meta http-equiv=refresh content="0;url=https://x">',
+                    '<img src=https://x/a.png>', '<img src="//x/a.png">']:
+            with self.subTest(bad=bad):
+                self.assertIsNotNone(pat.search(bad), bad)
+        self.assertIsNone(pat.search(self.RETRY))
 
 
 class Chart(unittest.TestCase):
