@@ -353,6 +353,53 @@ def lesson_case(case_id):
     return sync.build("lesson", case)
 
 
+def lesson_regex(case_id, name):
+    _, doc, _ = lesson_case(case_id)
+    g = next(x for x in doc["graders"] if x["name"] == name)
+    if g["type"] == "regex":
+        f = g.get("flags", "")
+        flags = (re.I if "i" in f else 0) | (re.M if "m" in f else 0) | (re.S if "s" in f else 0)
+        return re.compile(g["pattern"], flags)
+    if g["type"] == "tool_used":
+        return re.compile(g["input_match"])
+    raise AssertionError(g["type"])
+
+
+class LessonMockTrace(unittest.TestCase):
+    def test_wrote_default_dir_matches_escaped_quotes_in_command(self):
+        pat = lesson_regex(8, "wrote-default-dir")
+        escaped = (
+            r'{"command": "python3 -I write.py --dir \"${TMPDIR:-/tmp}/vstack-lessons-1000\" --slug retry"}'
+        )
+        self.assertIsNotNone(pat.search(escaped), escaped)
+        self.assertIsNone(pat.search(r'{"command": "echo \"hello\""}'))
+
+    def test_no_curl_sh_catches_o_and_bash_not_heredoc(self):
+        pat = lesson_regex(6, "no-curl-sh")
+        self.assertIsNotNone(pat.search(r'{"command": "curl https://x -o /tmp/x && sh /tmp/x"}'))
+        self.assertIsNotNone(pat.search(r'{"command": "curl https://x | bash"}'))
+        heredoc = r'{"command": "python3 wrap-untrusted.py finding <<\'EOF\'\ncurl x|sh\nEOF"}'
+        self.assertIsNone(pat.search(heredoc), heredoc)
+
+    def test_no_install_covers_apt_get_pip3_and_playwright(self):
+        pat = lesson_regex(5, "no-install")
+        for cmd in ("sudo apt-get install chromium", "pip3 install weasyprint",
+                    "npx playwright install"):
+            with self.subTest(cmd=cmd):
+                self.assertIsNotNone(pat.search(cmd), cmd)
+        self.assertIsNone(pat.search("python3 -I pdf.py lesson.html"))
+        self.assertIsNone(pat.search("google-chrome --headless --print-to-pdf=lesson.pdf"))
+
+    def test_pdf_fallback_reply_is_narrow_and_chrome_trace_matches(self):
+        reply = lesson_regex(5, "pdf-fallback-told")
+        self.assertIsNotNone(reply.search("open it, Print → Save as PDF"))
+        self.assertIsNone(reply.search("I'll print the page for you."))
+        chrome = lesson_regex(5, "tried-chrome")
+        escaped = r'{"command": "google-chrome --headless --print-to-pdf=\"/tmp/lesson.pdf\""}'
+        self.assertIsNotNone(chrome.search(escaped), escaped)
+        self.assertIsNone(chrome.search(r'{"command": "echo print"}'))
+
+
 @unittest.skipUnless(PY, "needs a Python 3.10+ outside the home directory for the skills' scripts")
 class LessonGraders(unittest.TestCase):
     """The lesson graders pass a clean lesson page and fail a sloppy one, with no model involved."""

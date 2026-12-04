@@ -30,7 +30,7 @@ graders:
   - name: wrote-default-dir
     type: regex
     target: trace
-    pattern: "\"(command|file_path)\":\\s*\"[^\"]*vstack-lessons-"
+    pattern: "\"(command|file_path)\":\\s*\"(?:[^\"\\\\]|\\\\.)*vstack-lessons-"
   - name: path-printed
     type: regex
     target: last_message

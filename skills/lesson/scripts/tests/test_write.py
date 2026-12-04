@@ -116,6 +116,18 @@ class ClashAndNoOverwrite(unittest.TestCase):
         self.assertTrue(os.path.isfile(out))
 
 
+class SlugRejects(unittest.TestCase):
+    def test_slash_and_dotdot_refused(self):
+        for slug in ("a/b", "a\\b", "..", "../x", "x/..", "foo..bar"):
+            with self.subTest(slug=slug):
+                with self.assertRaises(SystemExit) as e:
+                    write.check_slug(slug)
+                self.assertEqual(e.exception.code, 2)
+
+    def test_plain_slug_ok(self):
+        write.check_slug("retrying-5xx")
+
+
 class CliErrors(unittest.TestCase):
     def test_missing_args(self):
         r = run_cli()
@@ -123,6 +135,10 @@ class CliErrors(unittest.TestCase):
 
     def test_out_and_slug_conflict(self):
         r = run_cli("--out", "x.html", "--slug", "retry")
+        self.assertEqual(r.returncode, 2)
+
+    def test_slash_slug_cli_exits_2(self):
+        r = run_cli("--slug", "a/b", stdin=b"<p>x</p>")
         self.assertEqual(r.returncode, 2)
 
 

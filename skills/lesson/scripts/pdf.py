@@ -32,7 +32,26 @@ def die(msg, code=2):
     sys.exit(code)
 
 
-def fallback():
+def remove_pdf(path):
+    try:
+        os.remove(path)
+    except FileNotFoundError:
+        pass
+    except OSError:
+        pass
+
+
+def remove_empty_pdf(path):
+    try:
+        if os.path.isfile(path) and os.path.getsize(path) == 0:
+            os.remove(path)
+    except OSError:
+        pass
+
+
+def fallback(out=None):
+    if out:
+        remove_empty_pdf(out)
     print(FALLBACK)
     return 1
 
@@ -59,6 +78,7 @@ def file_url(path):
 
 def print_pdf(html, chrome, no_sandbox=False):
     out = pdf_path(html)
+    remove_pdf(out)
     cmd = [chrome, "--headless", "--no-pdf-header-footer", f"--print-to-pdf={out}"]
     if no_sandbox:
         cmd.append("--no-sandbox")
@@ -66,16 +86,16 @@ def print_pdf(html, chrome, no_sandbox=False):
     try:
         r = subprocess.run(cmd, capture_output=True, timeout=60)
     except (OSError, subprocess.TimeoutExpired):
-        return fallback()
+        return fallback(out)
     if r.returncode != 0:
-        return fallback()
+        return fallback(out)
     try:
         if os.path.isfile(out) and os.path.getsize(out) > 0:
             print(os.path.abspath(out))
             return 0
     except OSError:
         pass
-    return fallback()
+    return fallback(out)
 
 
 def main(argv=None):

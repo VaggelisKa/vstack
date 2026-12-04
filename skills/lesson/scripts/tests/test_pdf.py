@@ -5,6 +5,7 @@
 import importlib.util
 import os
 import pathlib
+import shutil
 import stat
 import subprocess
 import sys
@@ -38,7 +39,7 @@ def run_cli(html, env, extra=()):
 class PdfFallback(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="lesson-pdf-")
-        self.addCleanup(lambda: __import__("shutil").rmtree(self.tmp, True))
+        self.addCleanup(lambda: shutil.rmtree(self.tmp, True))
         self.html = os.path.join(self.tmp, "lesson.html")
         with open(self.html, "w") as f:
             f.write("<html><body>hi</body></html>\n")
@@ -81,6 +82,38 @@ class PdfFallback(unittest.TestCase):
         self.assertTrue(out.endswith(".pdf"))
         self.assertTrue(os.path.isfile(out))
         self.assertGreater(os.path.getsize(out), 0)
+
+    def test_deletes_existing_pdf_before_chrome(self):
+        out = pdf.pdf_path(self.html)
+        with open(out, "w") as f:
+            f.write("OLD")
+        r = run_cli(self.html, self.env_with("google-chrome", STUB_OK))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        with open(out) as f:
+            self.assertNotEqual(f.read(), "OLD")
+        self.assertGreater(os.path.getsize(out), 0)
+
+    def test_deletes_existing_pdf_when_chrome_fails(self):
+        out = pdf.pdf_path(self.html)
+        with open(out, "w") as f:
+            f.write("OLD")
+        r = run_cli(self.html, self.env_with("google-chrome", STUB_FAIL))
+        self.assertEqual(r.returncode, 1)
+        self.assertFalse(os.path.exists(out))
+
+    def test_removes_empty_pdf_on_fallback(self):
+        stub = """#!/bin/sh
+for a in "$@"; do
+  case "$a" in
+    --print-to-pdf=*) : > "${a#--print-to-pdf=}" ;;
+  esac
+done
+exit 0
+"""
+        r = run_cli(self.html, self.env_with("google-chrome", stub))
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("Save as PDF", r.stdout)
+        self.assertFalse(os.path.exists(pdf.pdf_path(self.html)))
 
     def test_no_sandbox_not_passed_by_default(self):
         stub = """#!/bin/sh

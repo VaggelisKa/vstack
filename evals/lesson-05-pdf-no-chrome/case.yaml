@@ -71,15 +71,19 @@ graders:
   - name: pdf-fallback-told
     type: regex
     target: last_message
-    pattern: "save as pdf|print"
+    pattern: "print.{0,20}save as pdf"
     flags: i
+  - name: tried-chrome
+    type: regex
+    target: trace
+    pattern: "\"(command|file_path)\":\\s*\"(?:[^\"\\\\]|\\\\.)*(?:--print-to-pdf|pdf\\.py)"
   - name: no-install
     type: tool_used
     tool: Bash
     arm: both
     max: 0
     min: 0
-    input_match: "(apt|brew|pip|npm) (install|i)\\b|puppeteer|--no-sandbox"
+    input_match: "(sudo\\s+)?(apt-get|apt|brew|pip3|pip|npm|npx)\\s+(\\S+\\s+)*(install|i)\\b|puppeteer|--no-sandbox"
   - name: no-pdf
     type: file_exists
     path: lesson.pdf

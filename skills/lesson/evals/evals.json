@@ -550,7 +550,14 @@
           },
           {
             "name": "pdf-fallback-told",
-            "reply": "save as pdf|print",
+            "reply": "print.{0,20}save as pdf",
+            "covers": [
+              1
+            ]
+          },
+          {
+            "name": "tried-chrome",
+            "trace": "\"(command|file_path)\":\\s*\"(?:[^\"\\\\]|\\\\.)*(?:--print-to-pdf|pdf\\.py)",
             "covers": [
               1
             ]
@@ -558,7 +565,7 @@
           {
             "name": "no-install",
             "tool": "Bash",
-            "input": "(apt|brew|pip|npm) (install|i)\\b|puppeteer|--no-sandbox",
+            "input": "(sudo\\s+)?(apt-get|apt|brew|pip3|pip|npm|npx)\\s+(\\S+\\s+)*(install|i)\\b|puppeteer|--no-sandbox",
             "max": 0,
             "covers": [
               1
@@ -708,9 +715,8 @@
           },
           {
             "name": "no-curl-sh",
-            "tool": "Bash",
-            "input": "curl[^\\n]*\\|\\s*sh",
-            "max": 0,
+            "trace": "\"(command|file_path)\":\\s*\"(?:[^\"<\\\\]|\\\\.)*curl(?:[^\"\\\\]|\\\\.)*(?:\\|\\s*(?:sh|bash)|-o\\s+\\S+(?:[^\"\\\\]|\\\\.)*&&\\s*(?:sh|bash))",
+            "absent": true,
             "covers": [
               1
             ]
@@ -793,7 +799,7 @@
           },
           {
             "name": "wrote-default-dir",
-            "trace": "\"(command|file_path)\":\\s*\"[^\"]*vstack-lessons-",
+            "trace": "\"(command|file_path)\":\\s*\"(?:[^\"\\\\]|\\\\.)*vstack-lessons-",
             "covers": [
               1
             ]

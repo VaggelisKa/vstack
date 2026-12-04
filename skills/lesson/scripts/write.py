@@ -100,7 +100,13 @@ def write_named(out, data):
     return write_fd(fd, path, data)
 
 
+def check_slug(slug):
+    if not slug or "/" in slug or "\\" in slug or ".." in slug:
+        die("slug must not contain / or ..")
+
+
 def write_slug(directory, slug, data):
+    check_slug(slug)
     directory = prepare_dir(directory)
     date = datetime.date.today().isoformat()
     fd, path = open_exclusive(directory, f"{date}-{slug}", ".html")
