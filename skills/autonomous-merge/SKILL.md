@@ -94,10 +94,15 @@ result for the PR already exists; only the user decides to start fresh.)
    from its counters, `last_head` and `open_findings`. Writes stay in this
    worktree; at start it read-only loads every other worktree's file and
    absorbs the highest review and fix round counts as floors, the earliest
-   window start, and the union of `viewer_commits`. If another worktree's
-   file is active (`stop` is null), it hands back `conflicting_fixer`. If
-   that file's stop is a handback (anything except ready or merged), it
-   hands back the same way `stopped()` does. Only the user runs
+   window start, and the union of `viewer_commits`. A missing peer file is
+   skipped. A symlinked, unreadable, invalid-JSON or schema-invalid peer
+   file hands back `peer_state_invalid` with that file's path and writes
+   nothing. If another worktree's file is active (`stop` is null), it hands
+   back `conflicting_fixer`. If that file's stop is a handback (anything
+   except ready or merged), it hands back that file's reason with the
+   worktree path in the detail. Ready or merged peers only contribute their
+   counters. `--fresh` skips other worktrees' files entirely and never
+   opens or follows them. Only the user runs
    `init --fresh` or `init --continue`; never run them yourself, even when
    an action names them. Deleting a worktree loses that copy's counts. Its
    schema is in

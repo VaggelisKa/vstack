@@ -24,9 +24,12 @@ use its absolute path).
   dismissal; before arming, babysit's coordination must be settled with nothing claimed (`not_settled`,
   `claimed_items`, `conflicting_fixer`, `stale_claim`). Bitbucket: every block, no build status handed back, credentials with line breaks refused,
   and never a merge call, with or without `--merge` (`merge_unsupported_host`).
-- `state.py`: resume, fingerprints, the three caps from constants only, both oscillation cases,
+-   `state.py`: resume, fingerprints, the three caps from constants only, both oscillation cases,
   `no_progress`, `security_blocker`, `escalate` for each immediate-handback code, a file with other caps, a
-  future `started_at` or a mismatched `fix_rounds` refused, atomic and symlink-safe writes, and only
+  future `started_at` or a mismatched `fix_rounds` refused, atomic and symlink-safe writes, a missing
+  peer file skipped, a symlinked, unreadable, invalid-JSON or schema-invalid peer file handed back
+  `peer_state_invalid` with no write, a peer handback replayed as that file's reason, ready or merged
+  peers absorbed as floors only, and only
   babysit's marked commits counted as fix rounds. A fresh review of the same head and base supersedes a
   round that isn't clean and has nothing to fix (in a real run, an Incomplete from one partial reviewer
   dead-ended there), counting toward the cap and still checked for oscillation and `no_progress`; a stale

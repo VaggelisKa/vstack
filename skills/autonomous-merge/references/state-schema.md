@@ -7,19 +7,24 @@ read-only loads every other worktree's file (`git worktree list --porcelain`)
 and absorbs the highest review and fix round counts as floors, the earliest
 `started_at`, and the union of `viewer_commits` (each SHA once). Local
 `rounds` and `fixes` arrays may be shorter than those floors; `enforce_caps`
-uses the absorbed counters. If another worktree's file is active (`stop` is
-null), it hands back `conflicting_fixer` unless the user asked for a fresh
-run (`init --fresh`). If that file's stop is a handback (anything except
-ready or merged), `init` hands back the same way `stopped()` does, unless
-`--fresh`. Deleting a worktree deletes that copy; those counts
+uses the absorbed counters. A missing peer file is skipped. A
+symlinked, unreadable, invalid-JSON or schema-invalid peer file hands
+back `peer_state_invalid` with that file's path and writes nothing.
+`--fresh` skips other worktrees' files entirely and never opens or follows
+them. If another worktree's file is active (`stop` is null), it hands
+back `conflicting_fixer` unless the user asked for a fresh run
+(`init --fresh`). If that file's stop is a handback (anything except ready
+or merged), `init` hands back that file's reason with the worktree path in
+the detail, unless `--fresh`. Ready or merged peers only contribute their
+counters. Deleting a worktree deletes that copy; those counts
 are lost unless another worktree's `init` already absorbed them. Each write
 goes to a temp file in
 the same folder and is renamed over the old one; a symlinked `.vstack`, `<pr>`
 folder or state file is refused. On load the file is checked (keys, types,
 `caps` equal to state.py's constants, `started_at` not in the future,
 `counters.review_rounds` at least the number of local rounds, `counters.fix_rounds`
-at least the local fixes it lists); a file that fails is refused with exit 2, for
-the user to fix or `state.py reset --pr N`. The caps are always state.py's
+at least the local fixes it lists); a local file that fails is refused with
+exit 2, for the user to fix or `state.py reset --pr N`. The caps are always state.py's
 constants, never the file's. It's a cache for resuming, not an attestation:
 the gate never reads it.
 

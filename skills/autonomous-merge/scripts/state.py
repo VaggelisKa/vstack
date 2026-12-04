@@ -30,13 +30,18 @@ never runs them. Writes stay in this worktree. At start, init read-only loads
 every other worktree's file (`git worktree list --porcelain`) and absorbs
 the highest review and fix round counts as floors, the earliest started_at,
 and the union of viewer_commits (each SHA once). Local rounds and fixes
-arrays may be shorter than those floors. If another worktree's file is
-active (stop is null), it hands back conflicting_fixer unless --fresh.
-If that file's stop is a handback (anything except ready or merged), init
-hands back the same way stopped() does, unless --fresh. Deleting a
-worktree loses that copy's counts. With no state file, init refuses
-(escalated) when review.json or babysit.json already exists for the PR,
-unless --fresh.
+arrays may be shorter than those floors. A missing peer file is skipped.
+A symlinked, unreadable, invalid-JSON or schema-invalid peer file hands
+back peer_state_invalid with that file's path and writes nothing. If
+another worktree's file is active (stop is null), it hands back
+conflicting_fixer unless --fresh. If that file's stop is a handback
+(anything except ready or merged), init hands back that file's reason
+with the worktree path in the detail, unless --fresh. Ready or merged
+peers only contribute their counters. --fresh skips other worktrees'
+files entirely and never opens or follows them. Deleting a worktree
+loses that copy's counts. With no state file, init refuses (escalated)
+when review.json or babysit.json already exists for the PR, unless
+--fresh.
 
 A round is clean when review's merge_ok is true (Ship: no blocker, no major,
 no unreviewed area) and it has no blocker or major. Caps: 3 review rounds, 6
@@ -158,16 +163,65 @@ def worktree_roots():
     return [os.path.realpath(line[9:]) for line in r.stdout.splitlines() if line.startswith("worktree ")]
 
 
+def peer_file(top, pr):
+    return os.path.join(top, ".vstack", str(pr), f"{SKILL}.json")
+
+
+def peer_invalid(path):
+    raise c.Handback(
+        "peer_state_invalid", path,
+        "Fix or delete that file, or run `state.py init --pr N --fresh` yourself.")
+
+
+def load_peer(top, pr):
+    shown = peer_file(top, pr)
+    cur = top
+    for i, name in enumerate((".vstack", str(pr), f"{SKILL}.json")):
+        cur = os.path.join(cur, name)
+        try:
+            st = os.lstat(cur)
+        except FileNotFoundError:
+            return None
+        except OSError:
+            peer_invalid(shown)
+        if stat.S_ISLNK(st.st_mode):
+            peer_invalid(shown)
+        last = i == 2
+        if last and not stat.S_ISREG(st.st_mode):
+            peer_invalid(shown)
+        if not last and not stat.S_ISDIR(st.st_mode):
+            peer_invalid(shown)
+    try:
+        fd = os.open(shown, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except FileNotFoundError:
+        return None
+    except OSError:
+        peer_invalid(shown)
+    try:
+        with os.fdopen(fd, "rb") as f:
+            if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
+                peer_invalid(shown)
+            data = f.read(MAX_BYTES + 1)
+    except OSError:
+        peer_invalid(shown)
+    if len(data) > MAX_BYTES:
+        peer_invalid(shown)
+    try:
+        s = json.loads(data.decode("utf-8"), parse_constant=no_constants)
+    except (ValueError, RecursionError):
+        peer_invalid(shown)
+    if problems(s, pr):
+        peer_invalid(shown)
+    return s
+
+
 def peer_states(top, pr):
     here = os.path.realpath(top)
     out = []
     for path in worktree_roots():
         if path == here:
             continue
-        try:
-            s = load(path, pr)
-        except c.Usage:
-            continue
+        s = load_peer(path, pr)
         if s is not None:
             out.append((path, s))
     return out
@@ -376,6 +430,7 @@ ACTIONS = {
                     "`init --continue`.",
     "escalated": "Make the decision described in the detail, then rerun with `init --continue`.",
     "conflicting_fixer": "Finish or reset the other worktree's run, or run `init --fresh` yourself.",
+    "peer_state_invalid": "Fix or delete that file, or run `init --fresh` yourself.",
 }
 
 
@@ -611,7 +666,11 @@ def cmd_init(top, a):
                     "Finish or reset that run, or run `state.py init --pr N --fresh` yourself.")
             st = other.get("stop")
             if st and st.get("outcome") not in ("ready", "merged"):
-                stopped(other)
+                reason = st.get("reason") if st.get("reason") in c.REASONS else "unknown"
+                raise c.Handback(
+                    reason,
+                    f"another worktree already handed this PR back ({reason}): {path}",
+                    "Finish or reset that run, or run `state.py init --pr N --fresh` yourself.")
     resumed = s is not None
     if s is None:
         found = earlier_results(top, a.pr)

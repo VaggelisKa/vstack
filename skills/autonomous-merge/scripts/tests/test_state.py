@@ -603,6 +603,14 @@ class State(unittest.TestCase):
         git(self.repo, "worktree", "add", "--detach", "-q", str(wt), "HEAD")
         return os.path.realpath(wt)
 
+    def peer_invalid_init(self):
+        wt = self.add_worktree()
+        data = self.st("init", cwd=wt, code=5)
+        self.assertEqual((data["outcome"], data["reason"]), ("handback", "peer_state_invalid"))
+        self.assertIn(self.path, data["detail"])
+        self.assertFalse(os.path.exists(os.path.join(wt, ".vstack", "42", "autonomous-merge.json")))
+        return data, wt
+
     def test_init_absorbs_other_worktree_floors(self):
         self.st("init")
         self.rereviewed(review(MAJOR), 1)
@@ -669,11 +677,68 @@ class State(unittest.TestCase):
         wt = self.add_worktree()
         data = self.st("init", cwd=wt, code=5)
         self.assertEqual((data["outcome"], data["reason"]), ("handback", "escalated"))
-        self.assertIn("stopped earlier", data["detail"])
+        self.assertIn(os.path.realpath(self.repo), data["detail"])
         self.assertFalse(os.path.exists(os.path.join(wt, ".vstack", "42", "autonomous-merge.json")))
         data = self.st("init", "--fresh", cwd=wt)
         self.assertEqual(data["outcome"], "ok")
         self.assertFalse(data["resumed"])
+
+    def test_init_skips_a_missing_peer_file(self):
+        wt = self.add_worktree()
+        data = self.st("init", cwd=wt)
+        self.assertEqual(data["outcome"], "ok")
+        self.assertFalse(os.path.exists(self.path))
+        self.assertTrue(os.path.exists(os.path.join(wt, ".vstack", "42", "autonomous-merge.json")))
+
+    def test_init_hands_back_when_peer_state_is_a_symlink(self):
+        self.st("init")
+        os.unlink(self.path)
+        os.symlink("/etc/passwd", self.path)
+        self.peer_invalid_init()
+
+    def test_init_hands_back_when_peer_state_is_unreadable(self):
+        self.st("init")
+        os.chmod(self.path, 0)
+        self.addCleanup(os.chmod, self.path, 0o600)
+        if os.access(self.path, os.R_OK):
+            self.skipTest("running as root")
+        self.peer_invalid_init()
+
+    def test_init_hands_back_when_peer_state_is_not_json(self):
+        self.st("init")
+        with open(self.path, "w") as f:
+            f.write("{")
+        self.peer_invalid_init()
+
+    def test_init_hands_back_when_peer_state_fails_schema(self):
+        self.st("init")
+        with open(self.path, "w") as f:
+            json.dump({"schema_version": 1}, f)
+        self.peer_invalid_init()
+
+    def test_init_fresh_does_not_follow_a_peer_symlink(self):
+        self.st("init")
+        os.unlink(self.path)
+        os.symlink("/etc/passwd", self.path)
+        wt = self.add_worktree()
+        data = self.st("init", "--fresh", cwd=wt)
+        self.assertEqual(data["outcome"], "ok")
+        self.assertFalse(data["resumed"])
+        self.assertEqual(data["review_rounds"], 0)
+
+    def test_init_absorbs_merged_peer_counters_only(self):
+        self.st("init")
+        self.rereviewed(review(MAJOR), 1)
+        self.st("stop", "--outcome", "merged")
+        wt = self.add_worktree()
+        data = self.st("init", cwd=wt)
+        self.assertEqual((data["outcome"], data["review_rounds"]), ("ok", 1))
+        saved = os.path.join(wt, ".vstack", "42", "autonomous-merge.json")
+        with open(saved) as f:
+            local = json.load(f)
+        self.assertEqual(local["counters"]["review_rounds"], 1)
+        self.assertEqual(len(local["rounds"]), 0)
+        self.assertIsNone(local["stop"])
 
     def test_init_fresh_ignores_another_worktree(self):
         self.st("init")
