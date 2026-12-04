@@ -297,13 +297,13 @@ One round = one push. **At most 3 rounds.**
    the PR added (its PR scope, no new checkout) after the diff review and
    before the commit. Keep its report out of PR replies. Skip it otherwise.
 4. Commit once and push once (`git push`, never `--force`). If the push
-   stderr matches `git-readonly` (`Read-only file system`, `update_ref
-   failed`, or `index.lock`), compare `git ls-remote origin <branch>` with
-   `HEAD`: if they match, the push landed — record it with
-   `coordination.py pushed` and report `git-readonly` as in
-   [references/sandbox.md](references/sandbox.md); never push again. If the
-   push was sandbox-blocked and did not land, stop as that file says. Then
-   `coordination.py pushed --pr <number> --sha <new head>`.
+   stderr matches `git-readonly` (a `.git` path together with `Read-only
+   file system` or `Operation not permitted`), compare
+   `git ls-remote origin <branch>` with `HEAD`: if they match, the push
+   landed — record it with `coordination.py pushed` and report
+   `git-readonly` as in [references/sandbox.md](references/sandbox.md);
+   never push again. If the push was sandbox-blocked and did not land, stop
+   as that file says. Then `coordination.py pushed --pr <number> --sha <new head>`.
    `fix_rounds += 1`.
 5. Reply on each handled comment with the commit link.
 6. **Keep the description true.** If the round changed what the PR does (new

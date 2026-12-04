@@ -32,9 +32,11 @@ the highest review and fix round counts as floors, the earliest started_at,
 and the union of viewer_commits (each SHA once). Local rounds and fixes
 arrays may be shorter than those floors. If another worktree's file is
 active (stop is null), it hands back conflicting_fixer unless --fresh.
-Deleting a worktree loses that copy's counts. With no state file, init
-refuses (escalated) when review.json or babysit.json already exists for
-the PR, unless --fresh.
+If that file's stop is a handback (anything except ready or merged), init
+hands back the same way stopped() does, unless --fresh. Deleting a
+worktree loses that copy's counts. With no state file, init refuses
+(escalated) when review.json or babysit.json already exists for the PR,
+unless --fresh.
 
 A round is clean when review's merge_ok is true (Ship: no blocker, no major,
 no unreviewed area) and it has no blocker or major. Caps: 3 review rounds, 6
@@ -607,6 +609,9 @@ def cmd_init(top, a):
                     "conflicting_fixer",
                     f"another worktree already has an active autonomous-merge run for PR {a.pr}: {path}",
                     "Finish or reset that run, or run `state.py init --pr N --fresh` yourself.")
+            st = other.get("stop")
+            if st and st.get("outcome") not in ("ready", "merged"):
+                stopped(other)
     resumed = s is not None
     if s is None:
         found = earlier_results(top, a.pr)

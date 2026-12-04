@@ -9,7 +9,9 @@ and absorbs the highest review and fix round counts as floors, the earliest
 `rounds` and `fixes` arrays may be shorter than those floors; `enforce_caps`
 uses the absorbed counters. If another worktree's file is active (`stop` is
 null), it hands back `conflicting_fixer` unless the user asked for a fresh
-run (`init --fresh`). Deleting a worktree deletes that copy; those counts
+run (`init --fresh`). If that file's stop is a handback (anything except
+ready or merged), `init` hands back the same way `stopped()` does, unless
+`--fresh`. Deleting a worktree deletes that copy; those counts
 are lost unless another worktree's `init` already absorbed them. Each write
 goes to a temp file in
 the same folder and is renamed over the old one; a symlinked `.vstack`, `<pr>`

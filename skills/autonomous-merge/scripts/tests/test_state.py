@@ -609,7 +609,7 @@ class State(unittest.TestCase):
         early = "2026-01-01T00:00:00Z"
         shas = ["a" * 40, "b" * 40, "c" * 40]
         self.edit(lambda s: s.update(started_at=early, viewer_commits=shas))
-        self.st("stop", "--outcome", "handback", "--reason", "escalated", "--detail", "pause")
+        self.st("stop", "--outcome", "ready")
         wt = self.add_worktree()
         data = self.st("init", cwd=wt)
         self.assertEqual(data["outcome"], "ok")
@@ -631,7 +631,7 @@ class State(unittest.TestCase):
         self.st("init")
         shared, extra = "a" * 40, "b" * 40
         self.edit(lambda s: s.update(viewer_commits=[shared, extra]))
-        self.st("stop", "--outcome", "handback", "--reason", "escalated", "--detail", "pause")
+        self.st("stop", "--outcome", "ready")
         wt = self.add_worktree()
         data = self.st("init", "--fresh", cwd=wt)
         self.assertEqual(data["review_rounds"], 0)
@@ -663,6 +663,18 @@ class State(unittest.TestCase):
         data = self.st("init", cwd=wt)
         self.assertEqual(data["outcome"], "ok")
 
+    def test_init_hands_back_when_another_worktree_escalated(self):
+        self.st("init")
+        self.handback("escalated", "escalate", "--reason", "escalated", "--detail", "needs a human")
+        wt = self.add_worktree()
+        data = self.st("init", cwd=wt, code=5)
+        self.assertEqual((data["outcome"], data["reason"]), ("handback", "escalated"))
+        self.assertIn("stopped earlier", data["detail"])
+        self.assertFalse(os.path.exists(os.path.join(wt, ".vstack", "42", "autonomous-merge.json")))
+        data = self.st("init", "--fresh", cwd=wt)
+        self.assertEqual(data["outcome"], "ok")
+        self.assertFalse(data["resumed"])
+
     def test_init_fresh_ignores_another_worktree(self):
         self.st("init")
         self.rereviewed(review(MAJOR), 1)
@@ -680,6 +692,7 @@ class State(unittest.TestCase):
             self.assertEqual(self.rereviewed(incomplete(), i)["round"], i)
         self.st("check", "--before", "review")
         self.assertEqual(self.rereviewed(incomplete(), 3, code=5)["reason"], "cap_reached")
+        self.st("stop", "--outcome", "ready")
         wt = self.add_worktree()
         data = self.st("init", cwd=wt)
         self.assertEqual((data["outcome"], data["review_rounds"]), ("ok", 3))

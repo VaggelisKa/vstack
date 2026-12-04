@@ -95,9 +95,12 @@ result for the PR already exists; only the user decides to start fresh.)
    worktree; at start it read-only loads every other worktree's file and
    absorbs the highest review and fix round counts as floors, the earliest
    window start, and the union of `viewer_commits`. If another worktree's
-   file is active (`stop` is null), it hands back `conflicting_fixer` unless
-   this request asked for a fresh run (`init --fresh`, the user's command).
-   Deleting a worktree loses that copy's counts. Its schema is in
+   file is active (`stop` is null), it hands back `conflicting_fixer`. If
+   that file's stop is a handback (anything except ready or merged), it
+   hands back the same way `stopped()` does. Only the user runs
+   `init --fresh` or `init --continue`; never run them yourself, even when
+   an action names them. Deleting a worktree loses that copy's counts. Its
+   schema is in
    [references/state-schema.md](references/state-schema.md).
 3. **Review loop.** Repeat:
    1. `state.py check --pr N --before review`.
@@ -125,14 +128,16 @@ result for the PR already exists; only the user decides to start fresh.)
       scratch file is never committed. If `git add` or `git commit` is blocked
       by the sandbox, stop as in
       [babysit's sandbox.md](../babysit/references/sandbox.md). Push to the PR's branch (never `--force`). If the
-      push stderr matches `git-readonly` (`Read-only file system`,
-      `update_ref failed`, or `index.lock`), compare
-      `git ls-remote origin <branch>` with `HEAD`; if they match, the push
-      landed — record it as in sandbox.md and never push again. If the push
-      was sandbox-blocked and did not land, stop as that file says. Then
+      push stderr matches `git-readonly` (a `.git` path together with
+      `Read-only file system` or `Operation not permitted`), compare
+      `git ls-remote origin <branch>` with `HEAD`. If they do not match, the
+      push did not land: stop as that file says, and do not run `fix-round`.
+      Then
       `python3 -I "${CLAUDE_SKILL_DIR}/../babysit/scripts/coordination.py" pushed --pr N --sha <new head>`
       (so coordination reads the commit as ours even if GitHub links no account to its author) and
       `state.py fix-round --pr N --head-sha <new head> --fixed <fp>…`.
+      If it was a `git-readonly` partial push that landed, report
+      `git-readonly` as in sandbox.md after `fix-round` and never push again.
 
    state.py hands back by itself on 3 review rounds, 6 fix rounds or 2 hours;
    when a fixed finding's fingerprint returns or a commit reverts a fix

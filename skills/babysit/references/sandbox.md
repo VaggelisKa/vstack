@@ -55,11 +55,13 @@ before any fix round.
 
 A successful `git push` still writes `To <remote>...` on stderr, so do not
 treat every push stderr as a sandbox block. The push rule fires only when
-stderr matches `git-readonly`: `Read-only file system`, `update_ref failed`,
-or `index.lock`. Then confirm the push landed with `git ls-remote origin
-<branch>` compared to `HEAD`. If they match, the push landed. Record it
-with `coordination.py pushed --pr N --sha HEAD`, then report `git-readonly`
-(the tracking ref is stale). Never push again.
+stderr matches `git-readonly`: a path under `.git` (`git rev-parse --git-dir`
+or `--git-common-dir`; Git may print a relative `.git/...` path) together
+with `Read-only file system` or `Operation not permitted`. Then confirm the
+push landed with `git ls-remote origin <branch>` compared to `HEAD`. If they
+match, the push landed. Record it with `coordination.py pushed --pr N --sha
+HEAD`. autonomous-merge then runs `state.py fix-round` before reporting
+`git-readonly` (the tracking ref is stale). Never push again.
 
 ## Stop message
 

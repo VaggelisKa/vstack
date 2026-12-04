@@ -80,6 +80,24 @@ class StateRoot(unittest.TestCase):
         self.assertEqual(r.returncode, 2, r.stderr)
         self.assertIn(".gitignore", r.stderr)
 
+    def test_existing_gitignore_rejects_negation(self):
+        vstack = vstack_dir(self.repo)
+        os.mkdir(vstack, 0o700)
+        with open(os.path.join(vstack, ".gitignore"), "w") as f:
+            f.write("*\n!keep\n")
+        r = cli(cwd=self.repo)
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertIn("no ! lines", r.stderr)
+
+    def test_existing_gitignore_star_must_be_its_own_line(self):
+        vstack = vstack_dir(self.repo)
+        os.mkdir(vstack, 0o700)
+        with open(os.path.join(vstack, ".gitignore"), "w") as f:
+            f.write("*.pyc\n")
+        r = cli(cwd=self.repo)
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertIn("* line", r.stderr)
+
     def test_refuses_symlinked_gitignore(self):
         vstack = vstack_dir(self.repo)
         os.mkdir(vstack, 0o700)

@@ -99,8 +99,9 @@ def _gitignore(dir_fd):
         data = os.read(gfd, 65536)
     finally:
         os.close(gfd)
-    if b"*" not in data:
-        raise Error(".vstack/.gitignore must contain *")
+    lines = [ln.strip() for ln in data.decode("utf-8", "replace").splitlines()]
+    if "*" not in lines or any(ln.startswith("!") for ln in lines):
+        raise Error(".vstack/.gitignore must contain a * line and no ! lines")
 
 
 def ensure(top=None, subdir=None):
