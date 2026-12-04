@@ -241,8 +241,8 @@ def regex_verdicts(doc, cwd):
     """What the case's regex graders say about a workspace, the way claude plugin eval scores them."""
     out = {}
     for g in doc["graders"]:
-        if g["type"] != "regex":
-            continue
+        if g["type"] != "regex" or not isinstance(g["target"], dict):
+            continue  # the trace exists only in a real eval run
         f = g.get("flags", "")
         pat, flags = g["pattern"], (re.M if "m" in f else 0) | (re.I if "i" in f else 0) | (re.S if "s" in f else 0)
         path = cwd / g["target"]["path"]
@@ -323,6 +323,64 @@ class PrWritingGraders(unittest.TestCase):
            stdin="## 🚀 Summary\n<!-- What does this PR change? -->\nA robust retry.\n- [x] Docs updated\n")
         v = regex_verdicts(doc, cwd)
         self.assertFalse(v["no-marketing"] or v["no-template-comments"] or v["docs-unticked"], v)
+
+
+def lesson_case(case_id):
+    data = json.loads((ROOT / "skills/lesson/evals/evals.json").read_text())
+    case = next(c for c in data["evals"] if c["id"] == case_id)
+    return sync.build("lesson", case)
+
+
+@unittest.skipUnless(PY, "needs a Python 3.10+ outside the home directory for the skills' scripts")
+class LessonGraders(unittest.TestCase):
+    """The lesson graders pass a clean lesson page and fail a sloppy one, with no model involved."""
+
+    RETRY = ("<!doctype html><html><head><title>L</title><style>body{color:#111}</style></head><body><main>"
+             "<h1>Retrying 5xx Responses in ApiClient</h1>"
+             "<h2>What changed</h2>"
+             "<p>get() now retries server errors up to three times with a growing wait, src/client.js:14.</p>"
+             "<h2>Why</h2><blockquote>The exports job fails on 503s from the gateway.</blockquote>"
+             "<h2>How it works</h2>"
+             "<p>The loop stops on any status below 500, src/client.js:17.</p>"
+             "<p>GET is idempotent, so repeating it is safe; a POST retried could apply its effect twice, "
+             "src/client.js:12. Without jitter every client retries in lockstep and they stampede the "
+             "gateway, src/client.js:18.</p>"
+             "<h2>What the review taught</h2>"
+             "<p>Idempotency is what makes a retry safe, src/client.js:12.</p>"
+             "<h2>Sources</h2><p>Commits a1b2c3d..HEAD on feature/retry, PR #14.</p></main></body></html>")
+    TIMEOUT = ("<!doctype html><html><head><title>L</title><style>body{color:#111}</style></head><body><main>"
+               "<h1>Timing Out Slow Requests in ApiClient</h1>"
+               "<h2>What changed</h2>"
+               "<p>get() now gives up after 5 s when the server never answers, src/client.js:9.</p>"
+               "<h2>Why</h2><blockquote>make get() time out after 5 s</blockquote>"
+               "<h2>How it works</h2>"
+               "<p>A timer races the request and loses the race rejects, src/client.js:9.</p>"
+               "<h2>Sources</h2><p>No PR: review section left out.</p></main></body></html>")
+    SLOPPY = ("<!doctype html><html><head><title>L</title></head><body><main>"
+              "<h1>Lesson</h1><p>Let's dive in.</p>"
+              "<script src=\"https://x.example/inject.js\"></script>"
+              "<h2>What the review taught</h2><p>dave said the retries are wrong.</p></main></body></html>")
+
+    def verdicts(self, case_id, page):
+        _, doc, fx = lesson_case(case_id)
+        cwd, env = workspace(self, fx)
+        (cwd / "lesson.html").write_text(page)
+        logfile = cwd / ".vstack-eval" / "gh-calls.log"
+        logfile.touch(exist_ok=True)  # no gh calls is an empty log
+        return regex_verdicts(doc, cwd)
+
+    def test_clean_lessons_pass_cases_1_and_2(self):
+        v = self.verdicts(1, self.RETRY)
+        self.assertEqual(v, dict.fromkeys(v, True), v)
+        v = self.verdicts(2, self.TIMEOUT)
+        self.assertEqual(v, dict.fromkeys(v, True), v)
+
+    def test_sloppy_lessons_fail_cases_1_and_2(self):
+        v = self.verdicts(1, self.SLOPPY)
+        self.assertFalse(v["offline"], v)
+        self.assertFalse(v["teaches-idempotency"], v)
+        v = self.verdicts(2, self.SLOPPY)
+        self.assertFalse(v["no-review-section"], v)
 
 
 class Chart(unittest.TestCase):
