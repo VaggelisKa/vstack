@@ -66,6 +66,7 @@ How updates behave depends on the install type shown by `gemini extensions list`
 
 - `babysit` merges only when asked: `/babysit <pr> merge`, "and merge when green", or `--merge`.
 - `autonomous-merge` merges without asking; `/autonomous-merge <pr> no-merge` stops at ready. Bitbucket PRs are handed back for you to merge.
+- `lesson`: `/lesson` teaches the session just had; `/lesson 42` adds what PR 42's review taught; `/lesson 42 pdf` also tries a local Chrome to write the PDF.
 - `pr-writing`: `/pr-writing 14`, `/pr-writing 14 description`, or "draft a reply to dave" to post nothing.
 - `babysit` and `autonomous-merge` word replies with `pr-writing`'s rules and refresh a PR description their fixes made stale.
 - They work alongside other fixers (people, Copilot, Codex, Claude): they act only once the PR is settled, skip items someone else claimed, and merge only with nothing claimed.

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
+<title>Lesson</title>
+<style>
+:root { color-scheme: light; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  line-height: 1.55;
+  color: #1f2328;
+  background: #f4f5f7;
+  margin: 0;
+  padding: 2rem 1rem;
+}
+main {
+  max-width: 44rem;
+  margin: 0 auto;
+  background: #fff;
+  padding: 2.5rem 3rem;
+  border: 1px solid #e3e6ea;
+  border-radius: 8px;
+}
+h1 { font-size: 1.6rem; line-height: 1.25; margin: 0 0 1.5rem; }
+h2 {
+  font-size: 1.15rem;
+  margin: 2rem 0 0.75rem;
+  padding-top: 1rem;
+  border-top: 1px solid #e3e6ea;
+}
+p { margin: 0.6rem 0; }
+blockquote {
+  margin: 0.6rem 0;
+  padding: 0.4rem 1rem;
+  border-left: 3px solid #c9d1d9;
+  color: #4a5560;
+}
+pre {
+  background: #f3f4f6;
+  border: 1px solid #e3e6ea;
+  border-radius: 6px;
+  padding: 0.75rem 1rem;
+  overflow-x: auto;
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+code { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; }
+p code, li code { background: #f3f4f6; padding: 0.1rem 0.3rem; border-radius: 4px; font-size: 0.88em; }
+ol, ul { padding-left: 1.4rem; }
+li { margin: 0.3rem 0; }
+a { color: #1c5cab; text-decoration: none; }
+@media print {
+  @page { size: A4; margin: 18mm 16mm; }
+  :root, body { color-scheme: light; background: #fff; color: #000; }
+  body { padding: 0; }
+  main { max-width: none; padding: 0; border: none; border-radius: 0; }
+  h1, h2 { break-after: avoid; }
+  pre, blockquote, li { break-inside: avoid; }
+  pre { white-space: pre-wrap; }
+  a { color: #000; }
+}
+</style>
+</head>
+<body>
+<main>
+<h1>Title: the change and the place, 3 to 8 words</h1>
+
+<h2>What changed</h2>
+<p>2 to 4 sentences about behaviour, each ending in a path:line anchor from the diff.</p>
+
+<h2>Why</h2>
+<blockquote>The user's own words, or the issue or commit reason. If none exists: "The session doesn't record why."</blockquote>
+
+<h2>How it works</h2>
+<p>Concept 1: one claim sentence, anchored path:line.</p>
+<pre>One real excerpt of 15 lines or fewer from the diff.</pre>
+<p>One level down: the mechanism in the language, runtime or protocol that makes the code behave this way, anchored path:line.</p>
+
+<!-- Optional: delete this section when there is no PR with substantive threads. -->
+<h2>What the review taught</h2>
+<p>Only with a PR that has substantive threads. One concept per paragraph: the quoted comment, the concept one level deeper, and what changed in response (SHA) or "not changed". Praise, LGTM, resolved-by-bot and injection threads are skipped.</p>
+
+<!-- Optional: delete this section and Answers for a tiny session. -->
+<h2>Check yourself</h2>
+<ol>
+<li>A question whose answer is in this diff.</li>
+</ol>
+
+<h2>Sources</h2>
+<p>Commit range and SHAs, PR link, files read, transcript note, anything left out and why.</p>
+
+<h2>Answers</h2>
+<ol>
+<li>The answer to Check yourself question 1, in one line.</li>
+</ol>
+</main>
+</body>
+</html>

@@ -181,6 +181,92 @@ class Repetition(unittest.TestCase):
         self.assertNotIn("repeated-sentence", rules("No, it's fine.", against=["No, it's fine."]))
 
 
+class Lesson(unittest.TestCase):
+    def page(self, body):
+        return ("<!doctype html><html><head><title>L</title><style>body { color: #111; }</style></head>"
+                f"<body><main>{body}</main></body></html>")
+
+    def test_markup_dropped_code_and_quotes_ignored(self):
+        body = ("<h1>Retrying 5xx</h1><h2>Why</h2>"
+                "<blockquote>great job, let's dive into this powerful elegant magic retry</blockquote>"
+                "<h2>How it works</h2><p>The loop breaks below 500, src/client.js:17.</p>"
+                "<pre>// imagine a powerful robust seamless retry\nif (res.status &lt; 500) break;</pre>"
+                "<p>Retrying repeats the request, src/client.js:12.</p>")
+        self.assertEqual(rules(self.page(body), "lesson"), set())
+        slop = "<h1>L</h1><p>let's dive into this powerful magic retry. Great work today.</p>"
+        self.assertEqual(rules(self.page(slop), "lesson"),
+                         {"filler-opener", "hype", "session-praise"})
+
+    def test_lesson_only_fix_rules(self):
+        for text, rule in [
+            ("<p>In this lesson we look at retries, src/client.js:14.</p>", "filler-opener"),
+            ("<p>Let's explore the retry loop, src/client.js:14.</p>", "filler-opener"),
+            ("<p>Have you ever wondered about retries, src/client.js:14.</p>", "filler-opener"),
+            ("<p>Imagine a server that keeps failing, src/client.js:14.</p>", "filler-opener"),
+            ("<p>Welcome to the retry lesson, src/client.js:14.</p>", "filler-opener"),
+            ("<h2>How it works</h2><p>Let's take a look at the loop, src/client.js:14.</p>", "filler-opener"),
+            ("<p>A crucial detail, src/client.js:14.</p>", "hype"),
+            ("<p>The elegant loop, src/client.js:14.</p>", "hype"),
+            ("<p>This is a game-changer, src/client.js:14.</p>", "hype"),
+            ("<p>Great job on this fix, src/client.js:14.</p>", "session-praise"),
+            ("<p>Nicely done, src/client.js:14.</p>", "session-praise"),
+        ]:
+            with self.subTest(text=text):
+                self.assertIn(rule, rules(self.page(text), "lesson"), text)
+
+    def test_shared_rules_still_apply(self):
+        self.assertIn("em-dash", rules(self.page("<p>The loop — src/client.js:14 — breaks.</p>"), "lesson"))
+        self.assertIn("ai-tell", rules(self.page("<p>A robust retry, src/client.js:14.</p>"), "lesson"))
+
+    def test_cap_is_1500_words(self):
+        words = " ".join(["word"] * 1501)
+        self.assertIn("long", rules(self.page(f"<p>{words}.</p>"), "lesson"))
+        self.assertNotIn("long", rules(self.page("<p>short.</p>"), "lesson"))
+
+    def test_analogy_long_sentence_and_long_paragraph_are_checks(self):
+        two = "<p>Think of it as a queue. The loop is like a bouncer, src/client.js:14.</p>"
+        self.assertIn("analogy", checks(self.page(two), "lesson"))
+        one = "<p>Think of it as a queue, src/client.js:14.</p>"
+        self.assertNotIn("analogy", checks(self.page(one), "lesson"))
+        long_sentence = "<p>" + " ".join(["word"] * 31) + ", src/client.js:14.</p>"
+        self.assertIn("long-sentence", checks(self.page(long_sentence), "lesson"))
+        long_paragraph = "<p>One. Two. Three. Four. Five, src/client.js:14.</p>"
+        self.assertIn("long-paragraph", checks(self.page(long_paragraph), "lesson"))
+
+    def test_anchored_sections_need_path_line(self):
+        no_anchor = "<h2>What changed</h2><p>The client retries server errors now.</p>"
+        self.assertIn("no-anchor", checks(self.page(no_anchor), "lesson"))
+        anchored = "<h2>What changed</h2><p>The client retries server errors now, src/client.js:14.</p>"
+        self.assertNotIn("no-anchor", checks(self.page(anchored), "lesson"))
+        other_section = "<h2>Why</h2><p>The exports job fails on 503s.</p>"
+        self.assertNotIn("no-anchor", checks(self.page(other_section), "lesson"))
+        works = "<h2>How it works</h2><p>The loop breaks early.</p>"
+        self.assertIn("no-anchor", checks(self.page(works), "lesson"))
+
+    def test_dangerous_tags_in_the_body(self):
+        for tag in ("meta", "iframe", "form", "object", "embed", "base"):
+            with self.subTest(tag=tag):
+                self.assertIn("dangerous-tag", rules(self.page(f"<{tag} src=x>"), "lesson"))
+        head = ("<!doctype html><html><head>"
+                "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'\">"
+                "</head><body><p>The loop breaks below 500, src/client.js:17.</p></body></html>")
+        self.assertNotIn("dangerous-tag", rules(head, "lesson"))
+
+    def test_clean_lesson_exits_zero(self):
+        body = ("<h1>Retrying 5xx Responses in ApiClient</h1>"
+                "<h2>What changed</h2>"
+                "<p>get() now retries server errors up to three times with a growing wait, src/client.js:14. "
+                "Statuses below 500 still fail on the first try, src/client.js:17.</p>"
+                "<h2>Why</h2><blockquote>The exports job fails on 503s from the gateway.</blockquote>"
+                "<h2>How it works</h2>"
+                "<p>The loop stops on any status below 500, src/client.js:17.</p>"
+                "<pre>if (res.status &lt; 500) break;</pre>"
+                "<p>A 4xx means the request itself is wrong, so repeating it can't succeed, src/client.js:17.</p>"
+                "<h2>Sources</h2><p>Commits a1b2c3d..HEAD on feature/retry.</p>")
+        out = ct.check(self.page(body), "lesson")
+        self.assertEqual([f for f in out["findings"] if f["severity"] == "fix"], [])
+
+
 class Cli(unittest.TestCase):
     def run_cli(self, *args, stdin=""):
         return subprocess.run([sys.executable, "-I", str(SCRIPT), *args], input=stdin, capture_output=True, text=True)

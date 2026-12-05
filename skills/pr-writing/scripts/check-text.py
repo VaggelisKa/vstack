@@ -1,6 +1,6 @@
 """Flag the phrases that make PR text read as written by a bot.
 
-Usage: python3 -I check-text.py [--kind reply|comment|review|description] [--against FILE ...] [FILE]
+Usage: python3 -I check-text.py [--kind reply|comment|review|description|lesson] [--against FILE ...] [FILE]
 
 Reads the draft from FILE, or stdin without one, and prints one JSON object:
 
@@ -20,16 +20,24 @@ For descriptions it also flags a file-by-file changelog (fix), scaffolding headi
 description, spec-level detail (many code identifiers) and a Mermaid diagram over 15 lines
 (checks).
 
+For lessons (an HTML page) the markup is dropped and <pre>, <code> and <blockquote> contents are
+ignored, the same way fences and ">" quotes are for the other kinds. On top of the shared rules it
+flags stock lesson openers, hype and session praise (fix), a <meta>, <iframe>, <form>, <object>,
+<embed> or <base> in the body (fix), and checks for more than one analogy, a sentence over 30 words,
+a paragraph over 4 sentences and a "What changed" or "How it works" paragraph with no path:line
+anchor.
+
 Exit 0: no `fix` findings. Exit 1: at least one. Exit 2: bad arguments or unreadable input.
 A clean result doesn't make a reply good; it only means none of the known tells are in it.
 """
 import argparse
+import html
 import json
 import re
 import sys
 
 # Word caps per kind. Over the cap is a `fix`: say less, or split the point out.
-CAPS = {"reply": 120, "comment": 200, "review": 120, "description": 300}
+CAPS = {"reply": 120, "comment": 200, "review": 120, "description": 300, "lesson": 1500}
 
 I = re.IGNORECASE
 RULES = [
@@ -104,6 +112,13 @@ RULES = [
      "Bold in a comment. Plain text carries it."),
     ("claim", "check", re.compile(r"\b(all\s+)?tests\s+(now\s+)?(pass|passed|are\s+passing|are\s+green)\b|\bverified\b|\btested\s+(it|this|locally)\b", I),
      None, "Claims a test run. Only if it ran in this session or the check is green."),
+    ("filler-opener", "fix", re.compile(
+        r"^\W*(in\s+this\s+lesson|let'?s\s+(dive|explore|take\s+a\s+look)|have\s+you\s+ever|imagine|welcome)\b", I | re.M),
+     {"lesson"}, "Stock lesson opener. Start with the change itself."),
+    ("hype", "fix", re.compile(r"\b(powerful|crucial|game-?changer|elegant(ly)?|magic(al)?)\b", I),
+     {"lesson"}, "Hype word. Say what the code does."),
+    ("session-praise", "fix", re.compile(r"\b(great\s+(work|job)|nicely\s+done)\b", I),
+     {"lesson"}, "Praising the session. A lesson teaches, it doesn't grade."),
 ]
 EXCLAIM = re.compile(r"!(?![=\[(])")
 # Descriptions: a list of changed files, scaffolding headings, spec-level detail, an oversized diagram.
@@ -182,7 +197,68 @@ def describe(text, words):
     return out
 
 
+LESSON_SKIP = re.compile(r"<(script|style|pre|code|blockquote)\b[^>]*>.*?</\1>", I | re.S)
+LESSON_BLOCK = re.compile(
+    r"</?(?:p|h[1-6]|li|ul|ol|dl|dt|dd|div|section|article|header|footer|main|aside|nav|table|thead|tbody|tr|td|th|br|hr|details|summary|figure|figcaption)\b[^>]*>", I)
+LESSON_HEAD = re.compile(r"<h([1-6])\b[^>]*>(.*?)</h\1>", I | re.S)
+LESSON_BODY = re.compile(r"<body\b[^>]*>(.*)</body>", I | re.S)
+LESSON_ANCHOR = re.compile(r"[\w./\\-]+\.\w{1,8}:\d+")
+ANALOGY = re.compile(r"\b(think\s+of\s+it\s+as|is\s+like\s+a|imagine|analogy)\b", I)
+DANGEROUS_TAG = re.compile(r"<(meta|iframe|form|object|embed|base)\b", I)
+ANCHORED_SECTIONS = ("what changed", "how it works")
+
+
+def lesson_prose(text):
+    """The page's prose, one block per line: script, style, code and quote contents dropped."""
+    text = LESSON_SKIP.sub(lambda m: "\n" * m.group(0).count("\n"), text)
+    text = re.sub(r"<!--.*?-->", "", text, flags=re.S)
+    text = LESSON_BLOCK.sub("\n", text)
+    text = re.sub(r"<[^>]+>", " ", text)
+    return html.unescape(text)
+
+
+def paragraphs(text):
+    return [re.sub(r"\s+", " ", p).strip() for p in re.split(r"\n\s*\n", text) if p.strip()]
+
+
+def lesson_rules(raw, text):
+    out = []
+    body = LESSON_BODY.search(raw)
+    region, offset = (raw[body.start(1):body.end(1)], body.start(1)) if body else (raw, 0)
+    for m in DANGEROUS_TAG.finditer(region):
+        out.append({"rule": "dangerous-tag", "severity": "fix", "match": m.group(0),
+                    "line": line_of(raw, offset + m.start()),
+                    "why": "A <meta>, <iframe>, <form>, <object>, <embed> or <base> in the body. Drop it."})
+    heads = list(LESSON_HEAD.finditer(raw))
+    for i, h in enumerate(heads):
+        title = re.sub(r"<[^>]+>", "", h.group(2)).strip().lower()
+        if title not in ANCHORED_SECTIONS:
+            continue
+        end = heads[i + 1].start() if i + 1 < len(heads) else len(raw)
+        for para in paragraphs(lesson_prose(raw[h.end():end])):
+            if not LESSON_ANCHOR.search(para):
+                out.append({"rule": "no-anchor", "severity": "check", "match": para[:60], "line": 1,
+                            "why": f"A paragraph in \"{h.group(2).strip()}\" with no path:line anchor. "
+                                   "Every claim there ties to a line of the diff."})
+    for para in paragraphs(text):
+        sents = [s for s in re.split(r"(?<=[.!?])\s+", para) if s.strip()]
+        if len(sents) > 4:
+            out.append({"rule": "long-paragraph", "severity": "check", "match": para[:60], "line": 1,
+                        "why": "A paragraph over 4 sentences. Split the point."})
+        for s in sents:
+            if len(s.split()) > 30:
+                out.append({"rule": "long-sentence", "severity": "check", "match": s[:60], "line": 1,
+                            "why": "A sentence over 30 words. Split it."})
+    if len(ANALOGY.findall(text)) > 1:
+        out.append({"rule": "analogy", "severity": "check", "match": ", ".join(m.group(0) for m in ANALOGY.finditer(text)),
+                    "line": 1, "why": "More than one analogy. One at most; the mechanism itself teaches better."})
+    return out
+
+
 def check(text, kind="reply", against=()):
+    raw = text
+    if kind == "lesson":
+        text = lesson_prose(text)
     prose = visible(text)
     out = []
     for rule, sev, pat, kinds, why in RULES:
@@ -201,6 +277,8 @@ def check(text, kind="reply", against=()):
                     "why": f"Over {cap} words for a {kind}. Cut to the answer and its evidence."})
     if kind == "description":
         out += describe(text, words)
+    if kind == "lesson":
+        out += lesson_rules(raw, text)
     if kind in ("reply", "comment") and FIXED.search(prose) and not SHA.search(text):
         out.append({"rule": "fixed-without-commit", "severity": "check", "match": FIXED.search(prose).group(0).strip(), "line": 1,
                     "why": "Says it's fixed without linking the commit. Add the short SHA, or don't say fixed."})

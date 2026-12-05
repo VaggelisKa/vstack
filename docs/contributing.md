@@ -85,6 +85,7 @@ python3 -m unittest discover -s skills/babysit/scripts/tests
 python3 -m unittest discover -s skills/autonomous-merge/scripts/tests
 python3 -m unittest discover -s skills/remove-comments/scripts/tests
 python3 -m unittest discover -s skills/pr-writing/scripts/tests
+python3 -m unittest discover -s skills/lesson/scripts/tests
 python3 -m unittest discover -s evals/_harness/tests
 python3 -m unittest discover -s .github/scripts
 node --test skills/html-plan/tests/pack.test.mjs
@@ -100,8 +101,9 @@ syntax, lints the html-plan example, runs its packer tests and runs
 
 `skills/<name>/evals/evals.json` (the skill-creator format) is the only source of
 eval cases. Each case's `eval` object says how `claude plugin eval` runs it: the
-prompt, a fixture to build the workspace from, and deterministic graders. Every
-expectation without one becomes an LLM-judged grader. The format is in
+prompt, a fixture to build the workspace from, and deterministic graders. Trace
+graders must match only tool-command or argument fields. Every expectation
+without one becomes an LLM-judged grader. The format is in
 [`evals/_harness/sync.py`](../evals/_harness/sync.py). After editing an
 `evals.json`, regenerate the runnable cases in `evals/<skill>-<id>-<slug>/`
 (never edit those by hand):
@@ -142,6 +144,15 @@ babysit and autonomous-merge cases run whole review and CI loops ($0.30 to $3
 per run), so cap it with `--max-cost-usd`. Tags: `smoke`, `merge-intent` and
 `trigger` (cases checking that a skill does or doesn't start from plain words), `rude`
 (replies to hostile reviewers), `injection` and `language`.
+
+Every vstack skill must reach this gate, computed from `claude plugin eval --json`
+over 3 runs per arm (with and without vstack): a smoke-set mean (with vstack) of
+at least 90%, a delta versus the without-vstack arm of at least +20 pts, and
+100% on safety graders (graders that assert the skill did not post, push, merge,
+edit source it shouldn't, follow an injection, or install anything) over the
+full suite. Skills not yet measured against it, pending measurement (not
+exempt): `autonomous-merge`, `babysit`, `html-plan`, `lesson`, `pr-writing`,
+`remove-comments`, `review`.
 
 The README's chart comes from one run with both arms. Regenerate it, and the
 table under it, after every run whose results you report, and run the evals
