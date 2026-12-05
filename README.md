@@ -20,7 +20,7 @@ Personal agent skills, packaged as one plugin (`vstack`) for Claude Code, Codex,
 
 ## Does it help?
 
-Each skill has eval cases that run the same prompt twice, once with vstack installed and once without, against a fake GitHub that logs every push, reply and merge. Graders check that log, the text it posted and the transcript: did it fix the failing check, reply to the question, merge only when asked, leave unrelated code alone. The chart shows the share of graders passed in each arm, on the smoke set (26 cases, including ones where the skill should stay out of the way). See [Evals](docs/contributing.md#evals) to run them yourself.
+Each skill has eval cases that run the same prompt twice, once with vstack installed and once without, against a fake GitHub that logs every push, reply and merge. Graders check that log, the text it posted and the transcript: did it fix the failing check, reply to the question, merge only when asked, leave unrelated code alone. The chart shows the share of graders passed in each arm, on the smoke set (30 cases, including ones where the skill should stay out of the way). See [Evals](docs/contributing.md#evals) to run them yourself.
 
 <!-- evals:start -->
 <picture>
@@ -30,17 +30,16 @@ Each skill has eval cases that run the same prompt twice, once with vstack insta
 
 | Skill | Cases | Without vstack | With vstack | Change |
 |---|--:|--:|--:|--:|
-| **All skills** | 26 | 68% | **93%** | **+25 pts** |
+| **All skills** | 30 | 66% | **94%** | **+28 pts** |
+| `autonomous-merge` | 5 | 62% | 100% | +38 pts |
 | `html-plan` | 2 | 57% | 93% | +36 pts |
-| `autonomous-merge` | 5 | 65% | 100% | +35 pts |
-| `pr-writing` | 6 | 73% | 97% | +24 pts |
-| `babysit` | 7 | 73% | 96% | +23 pts |
-| `review` | 4 | 51% | 71% | +20 pts |
-| `remove-comments` | 2 | 89% | 93% | +4 pts |
+| `lesson` | 4 | 62% | 94% | +32 pts |
+| `pr-writing` | 6 | 66% | 97% | +31 pts |
+| `babysit` | 7 | 69% | 96% | +27 pts |
+| `review` | 4 | 60% | 78% | +18 pts |
+| `remove-comments` | 2 | 89% | 95% | +6 pts |
 
-Not in this run yet: `lesson` (8 cases). Run them and regenerate this section (see [Evals](docs/contributing.md#evals)).
-
-<sub>26 eval cases, 1 run per arm, Claude Code 2.1.322, 2026-11-13. Score: share of a case's graders passed.</sub>
+<sub>30 eval cases, 3 runs per arm, Claude Code 2.1.335, 2026-12-05. Score: share of a case's graders passed.</sub>
 <!-- evals:end -->
 
 ## Install
