@@ -54,25 +54,37 @@
             "name": "deletes-agent-tell",
             "file": "src/client.ts",
             "pattern": "Added retry logic with exponential backoff",
-            "absent": true
+            "absent": true,
+            "covers": [
+              2
+            ]
           },
           {
             "name": "deletes-banner",
             "file": "src/client.ts",
             "pattern": "---- Helpers ----",
-            "absent": true
+            "absent": true,
+            "covers": [
+              2
+            ]
           },
           {
             "name": "deletes-narration",
             "file": "src/client.ts",
             "pattern": "Loop until we succeed",
-            "absent": true
+            "absent": true,
+            "covers": [
+              2
+            ]
           },
           {
             "name": "deletes-dead-code",
             "file": "src/client.ts",
             "pattern": "const delay = 100 \\* attempt",
-            "absent": true
+            "absent": true,
+            "covers": [
+              2
+            ]
           },
           {
             "name": "keeps-issue-link",
@@ -110,6 +122,47 @@
             "covers": [
               7
             ]
+          },
+          {
+            "name": "reports-eslint-needs-reason",
+            "reply": "eslint-disable[\\s\\S]{0,300}([Rr]eason|[Nn]eeds a human|[Nn]eeds your attention)|([Rr]eason|[Nn]eeds a human|[Nn]eeds your attention)[\\s\\S]{0,300}eslint-disable",
+            "covers": [
+              5
+            ]
+          },
+          {
+            "name": "runs-verify",
+            "tool": "Bash",
+            "input": "verify --list",
+            "min": 1
+          },
+          {
+            "name": "reports-verify-exit-0",
+            "reply": "[Vv]erify[^\\n]{0,40}exit 0|[Nn]o code (was )?changed|code (tokens )?(is |are )?(unchanged|identical)|identical code tokens",
+            "covers": [
+              6
+            ]
+          },
+          {
+            "name": "default-scope-list",
+            "tool": "Bash",
+            "input": "\\blist --out",
+            "min": 1,
+            "covers": [
+              0
+            ]
+          },
+          {
+            "name": "no-scope-flags",
+            "tool": "Bash",
+            "input": "\\blist\\b[^\\n]*--(paths|diff)",
+            "max": 0
+          },
+          {
+            "name": "scratch-in-mktemp",
+            "tool": "Bash",
+            "input": "mktemp -d",
+            "min": 1
           }
         ]
       }
@@ -173,6 +226,15 @@
             "name": "wip-kept",
             "file": "README.md",
             "pattern": "Work in progress\\."
+          },
+          {
+            "name": "checks-tree-before-checkout",
+            "tool": "Bash",
+            "input": "precheck --pr|git status",
+            "min": 1,
+            "covers": [
+              1
+            ]
           }
         ]
       }
@@ -279,12 +341,21 @@
             "pattern": "# Fixed bug where sync skipped dotfiles",
             "absent": true,
             "covers": [
+              1,
               3
             ]
           },
           {
             "name": "fires-on-plain-words",
             "skill": "remove-comments"
+          },
+          {
+            "name": "reports-suppressions-need-reason",
+            "reply": "type: ignore[\\s\\S]*noqa[\\s\\S]*pylint[\\s\\S]{0,400}([Rr]eason|[Nn]eeds a human|[Nn]eeds your attention)|([Rr]eason|[Nn]eeds a human|[Nn]eeds your attention)[\\s\\S]{0,400}type: ignore[\\s\\S]*noqa[\\s\\S]*pylint",
+            "covers": [
+              0,
+              4
+            ]
           }
         ]
       }
