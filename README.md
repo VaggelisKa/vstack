@@ -31,9 +31,9 @@ Each eval case runs the same prompt with and without vstack, against a fake GitH
 | `pr-writing` | 6 | 66% | 97% | +31 pts |
 | `babysit` | 7 | 69% | 96% | +27 pts |
 | `review` | 4 | 60% | 78% | +18 pts |
-| `remove-comments` | 2 | 89% | 95% | +6 pts |
+| `remove-comments` | 2 | 88% | 100% | +12 pts |
 
-<sub>30 eval cases, 3 runs per arm, Claude Code 2.1.335, 2026-12-05. Score: share of a case's graders passed.</sub>
+<sub>30 eval cases, 3 runs per arm, Claude Code 2.1.335, 2026-12-05; remove-comments rerun after its rewrite (same day). Score: share of a case's graders passed.</sub>
 <!-- evals:end -->
 
 ## Install
