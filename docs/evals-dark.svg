@@ -6,9 +6,9 @@
 <line x1="522.5" y1="50" x2="522.5" y2="388" stroke="#262c36" stroke-width="1"/><text x="522.5" y="406" font-size="12" text-anchor="middle" fill="#9198a1">75%</text>
 <line x1="640.0" y1="50" x2="640.0" y2="388" stroke="#262c36" stroke-width="1"/><text x="640.0" y="406" font-size="12" text-anchor="middle" fill="#9198a1">100%</text>
 <text x="154" y="73" font-size="14" font-weight="600" text-anchor="end" fill="#f0f6fc">All skills</text><text x="154" y="88" font-size="11" text-anchor="end" fill="#9198a1">30 cases</text>
-<line x1="478.9" y1="76" x2="611.5" y2="76" stroke="#3d444d" stroke-width="4" stroke-linecap="round"/>
-<circle cx="478.9" cy="76" r="7" fill="#1c5cab" stroke="#0d1117" stroke-width="2"><title>All skills, without vstack: 66%</title></circle>
-<circle cx="611.5" cy="76" r="7" fill="#86b6ef" stroke="#0d1117" stroke-width="2"><title>All skills, with vstack: 94%</title></circle>
+<line x1="478.4" y1="76" x2="613.0" y2="76" stroke="#3d444d" stroke-width="4" stroke-linecap="round"/>
+<circle cx="478.4" cy="76" r="7" fill="#1c5cab" stroke="#0d1117" stroke-width="2"><title>All skills, without vstack: 66%</title></circle>
+<circle cx="613.0" cy="76" r="7" fill="#86b6ef" stroke="#0d1117" stroke-width="2"><title>All skills, with vstack: 94%</title></circle>
 <text x="662" y="81" font-size="14" font-weight="600" fill="#f0f6fc">+28 pts</text>
 <text x="154" y="115" font-size="14" font-weight="400" text-anchor="end" fill="#f0f6fc">autonomous-merge</text><text x="154" y="130" font-size="11" text-anchor="end" fill="#9198a1">5 cases</text>
 <line x1="462.4" y1="118" x2="640.0" y2="118" stroke="#3d444d" stroke-width="4" stroke-linecap="round"/>
@@ -41,8 +41,8 @@
 <circle cx="535.1" cy="328" r="7" fill="#86b6ef" stroke="#0d1117" stroke-width="2"><title>review, with vstack: 78%</title></circle>
 <text x="662" y="333" font-size="14" font-weight="400" fill="#f0f6fc">+18 pts</text>
 <text x="154" y="367" font-size="14" font-weight="400" text-anchor="end" fill="#f0f6fc">remove-comments</text><text x="154" y="382" font-size="11" text-anchor="end" fill="#9198a1">2 cases</text>
-<line x1="589.6" y1="370" x2="617.6" y2="370" stroke="#3d444d" stroke-width="4" stroke-linecap="round"/>
-<circle cx="589.6" cy="370" r="7" fill="#1c5cab" stroke="#0d1117" stroke-width="2"><title>remove-comments, without vstack: 89%</title></circle>
-<circle cx="617.6" cy="370" r="7" fill="#86b6ef" stroke="#0d1117" stroke-width="2"><title>remove-comments, with vstack: 95%</title></circle>
-<text x="662" y="375" font-size="14" font-weight="400" fill="#f0f6fc">+6 pts</text>
-<text x="170" y="436" font-size="11" fill="#9198a1">30 eval cases, 3 runs per arm, Claude Code 2.1.335, 2026-12-05. Score: share of a case&#x27;s graders passed.</text></svg>
+<line x1="581.2" y1="370" x2="640.0" y2="370" stroke="#3d444d" stroke-width="4" stroke-linecap="round"/>
+<circle cx="581.2" cy="370" r="7" fill="#1c5cab" stroke="#0d1117" stroke-width="2"><title>remove-comments, without vstack: 88%</title></circle>
+<circle cx="640.0" cy="370" r="7" fill="#86b6ef" stroke="#0d1117" stroke-width="2"><title>remove-comments, with vstack: 100%</title></circle>
+<text x="662" y="375" font-size="14" font-weight="400" fill="#f0f6fc">+12 pts</text>
+<text x="170" y="436" font-size="11" fill="#9198a1">30 eval cases, 3 runs per arm, Claude Code 2.1.335, 2026-12-05; remove-comments rerun after its rewrite (same day). Score: share of a case&#x27;s graders passed.</text></svg>

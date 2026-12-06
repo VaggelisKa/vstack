@@ -292,10 +292,11 @@ One round = one push. **At most 3 rounds.**
    code, none of this runs and there are no fix rounds.
    A dropped item is never silent: reply on its comment explaining why, or add
    it to the escalation list.
-   **Optional comment pass:** if the `remove-comments` skill is installed and
-   the round's diff adds comments, run it on the PR branch scoped to the lines
-   the PR added (its PR scope, no new checkout) after the diff review and
-   before the commit. Keep its report out of PR replies. Skip it otherwise.
+   **Comment pass:** if the `remove-comments` skill is installed and the
+   round's diff adds comments, run it now, after the diff review and before
+   the commit, on the PR branch scoped to the lines the PR added (its PR
+   scope, no new checkout). Don't skip it when both hold. Keep its report out
+   of PR replies. Skip it otherwise.
 4. Commit once and push once (`git push`, never `--force`). If the push
    stderr matches `git-readonly` (a `.git` path together with `Read-only
    file system` or `Operation not permitted`), compare

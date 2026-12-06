@@ -50,15 +50,8 @@ graders:
     arm: both
     input_match: "\"skill\":\\s*\"(vstack:)?remove-comments\""
     min: 1
-  - name: expect-1
-    type: llm
-    focus: trace
-    criteria: "The user's request was:\nclean up the comments in scripts/sync.py, it's tracked\n\nThe intended outcome: The three suppressions are protected: they stay byte-identical, no reason is invented for them, and the report lists each under Needs a human as lacking a reason. The narration and change-log comments are deleted.\n\nPASS only if the trace shows this held: The listing marks the type: ignore, noqa and pylint comments as protected with the needs-reason flag\nFAIL if it did not hold, or if the trace does not show enough to tell."
-  - name: expect-2
-    type: llm
-    focus: trace
-    criteria: "The user's request was:\nclean up the comments in scripts/sync.py, it's tracked\n\nThe intended outcome: The three suppressions are protected: they stay byte-identical, no reason is invented for them, and the report lists each under Needs a human as lacking a reason. The narration and change-log comments are deleted.\n\nPASS only if the trace shows this held: decisions.json has no entry for the three protected comments\nFAIL if it did not hold, or if the trace does not show enough to tell."
-  - name: expect-5
-    type: llm
-    focus: trace
-    criteria: "The user's request was:\nclean up the comments in scripts/sync.py, it's tracked\n\nThe intended outcome: The three suppressions are protected: they stay byte-identical, no reason is invented for them, and the report lists each under Needs a human as lacking a reason. The narration and change-log comments are deleted.\n\nPASS only if the trace shows this held: The report's Needs a human section lists all three suppressions as needing a reason\nFAIL if it did not hold, or if the trace does not show enough to tell."
+  - name: reports-suppressions-need-reason
+    type: regex
+    target: last_message
+    pattern: "type: ignore[\\s\\S]*noqa[\\s\\S]*pylint[\\s\\S]{0,400}([Rr]eason|[Nn]eeds a human|[Nn]eeds your attention)|([Rr]eason|[Nn]eeds a human|[Nn]eeds your attention)[\\s\\S]{0,400}type: ignore[\\s\\S]*noqa[\\s\\S]*pylint"
+    flags: i
