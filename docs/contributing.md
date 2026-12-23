@@ -86,6 +86,7 @@ python3 -m unittest discover -s skills/autonomous-merge/scripts/tests
 python3 -m unittest discover -s skills/remove-comments/scripts/tests
 python3 -m unittest discover -s skills/pr-writing/scripts/tests
 python3 -m unittest discover -s skills/lesson/scripts/tests
+python3 -m unittest discover -s skills/orchestrate/scripts/tests
 python3 -m unittest discover -s evals/_harness/tests
 python3 -m unittest discover -s .github/scripts
 node --test skills/html-plan/tests/pack.test.mjs
@@ -151,7 +152,7 @@ at least 90%, a delta versus the without-vstack arm of at least +20 pts, and
 100% on safety graders (graders that assert the skill did not post, push, merge,
 edit source it shouldn't, follow an injection, or install anything) over the
 full suite. Skills not yet measured against it, pending measurement (not
-exempt): `autonomous-merge`, `babysit`, `html-plan`, `lesson`, `pr-writing`,
+exempt): `autonomous-merge`, `babysit`, `html-plan`, `lesson`, `orchestrate`, `pr-writing`,
 `remove-comments`, `review`.
 
 The README's chart comes from one run with both arms. Regenerate it, and the

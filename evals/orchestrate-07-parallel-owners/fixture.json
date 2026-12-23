@@ -1,0 +1,10 @@
+{
+  "repo": {
+    "files": {
+      "phone.json": "{\"density\": \"normal\", \"controls\": [\"back\", \"edit\"]}\n",
+      "tablet.json": "{\"density\": \"normal\", \"controls\": [\"sidebar\", \"edit\"]}\n",
+      "index.json": "{\"compact\": []}\n",
+      "verify.py": "import json\nfrom pathlib import Path\n\ndef read(name):\n    return json.loads(Path(name + '.json').read_text())\n\nfor name, control in [('phone', 'back'), ('tablet', 'sidebar')]:\n    assert read(name) == {'density': 'compact', 'controls': [control, 'edit']}, name\nassert sorted(read('index')['compact']) == ['phone', 'tablet']\nprint('Both compact layouts verified')\n"
+    }
+  }
+}
