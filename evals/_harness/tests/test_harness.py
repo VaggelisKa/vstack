@@ -249,6 +249,15 @@ class Discovery(unittest.TestCase):
                     if g["type"] == "tool_used" and g["tool"] != "Skill":
                         self.assertEqual(g["arm"], "both")
 
+    def test_handoff_mention_does_not_count_as_running_the_export(self):
+        _, doc, _ = orchestrate_case(8)
+        pattern = next(g["input_match"] for g in doc["graders"] if g["name"] == "exports")
+        for cmd in ("python3 export.py", "python3 -m unittest && python3 export.py",
+                    "set -e\npython3 export.py", "/bin/zsh -lc 'python3 export.py'"):
+            self.assertRegex(json.dumps({"command": cmd}), pattern)
+        note = "cat > handoff.md <<'END'\nRan `python3 export.py` successfully.\nEND"
+        self.assertNotRegex(json.dumps({"command": note}), pattern)
+
     def test_positive_negative_and_legacy_skill_checks(self):
         for fires in (False, True):
             g = sync.grader({"name": "route", "discovery": "orchestrate", "fires": fires}, "orchestrate")

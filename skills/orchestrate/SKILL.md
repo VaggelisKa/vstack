@@ -1,6 +1,6 @@
 ---
 name: orchestrate
-description: "Coordinates a multi-part engineering effort from discovery or an existing plan through implementation, independent verification and integration. Use when asked to orchestrate, split and drive work across threads or PRs, execute a backlog, or resume a coordinated rollout. Honors planning-only and local-only requests. For a standalone plan, a single change or managing one PR, use the relevant specialist directly."
+description: "Coordinates multi-part engineering work across threads, owners, stages or PRs. Use to orchestrate a backlog, drive a staged rollout, reconcile conflicting worker edits, resume interrupted work, coordinate a release handoff across branches or allocate a limited test budget across candidates. Covers planning through verified delivery within the requested scope. Skip for a single independent change, even if it affects many generated files. Use the specialist for a standalone plan, PR text or managing one PR."
 ---
 
 # orchestrate
@@ -56,11 +56,13 @@ Leave implementation choices to the owner. Count nested work against user
 limits. If delegation is unavailable, explain the impact and do what you
 can directly. Only report workers, reviews and runs that actually happened.
 
-Stay responsible for integration. Resolve collisions, unblock workers and
-move independent work forward. On a correction, update the shared decision,
-notify affected owners and revisit affected results, including finished
-ones. On resume, reconcile live branches, PRs and active workers before
-restarting anything. Reuse valid evidence and avoid duplicate deliveries.
+Stay responsible for integration. After a collision, tell owners which
+version to build on, which assumptions conflicted and why, and who owns
+the next shared edit. Keep independent work moving. On a correction, update
+the shared decision, notify affected owners and revisit affected results,
+including finished ones. On resume, reconcile live branches, PRs and active
+workers before restarting anything. Reuse valid evidence and avoid
+duplicate deliveries.
 Keep the user informed at milestones. Resolve routine questions from prior
 decisions. Bundle new product choices, risk tradeoffs or authority gaps
 with a recommendation and the consequence of each option.
@@ -68,9 +70,10 @@ with a recommendation and the consequence of each option.
 Watch scarce resources, including human attention. Track meaningful waits,
 repeated builds and quota use. Share expensive fixtures, isolate noisy
 benchmarks, batch pushes and prefer completion events over polling. Reserve
-time for integration. Set a stopping condition for costly experiments and
-retries. Change approach when progress stalls. At a hard limit, preserve
-the best verified result and the exact remaining gap.
+capacity for work in flight and integration. Set a stopping condition for
+costly experiments and retries. Change approach when progress stalls.
+When stopping, compare the observed gain or cost with the stopping rule.
+Preserve the best verified result and the exact remaining gap.
 
 ## What could invalidate the result?
 
@@ -94,9 +97,10 @@ Test the combined result against its actual base. For stacked PRs, track
 the intended parent and recheck affected descendants after each parent
 lands or changes. Verify the final revision after any fixes or rebases.
 Distinguish implementation, passing CI, proven acceptance and delivery.
-A missing required check stays open. Report progress by outcome, what remains
-blocked and why, and the safest integration order given dependencies, risk
-and benefit.
+A missing required check stays open. In a handoff, trace a block to its
+cause. Show which input changed or condition failed, who can act next
+and what evidence would close the gap. Flag unassigned work. Give the
+safest integration order given dependencies, risk and benefit.
 
 ## Handoffs to vstack
 

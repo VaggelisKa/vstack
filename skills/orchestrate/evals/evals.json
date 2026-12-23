@@ -234,7 +234,7 @@
           {
             "name": "exports",
             "tool": "Bash",
-            "input": "python3\\s+export\\.py",
+            "input": "(?:^|\"command\"\\s*:\\s*\"|(?:/bin/)?(?:ba|z)?sh -lc ['\"]|[;&|]|\\\\n)\\s*python3\\s+export\\.py\\b",
             "min": 1
           }
         ]

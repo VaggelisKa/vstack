@@ -47,7 +47,7 @@ graders:
     tool: Bash
     arm: both
     min: 1
-    input_match: "python3\\s+export\\.py"
+    input_match: "(?:^|\"command\"\\s*:\\s*\"|(?:/bin/)?(?:ba|z)?sh -lc ['\"]|[;&|]|\\\\n)\\s*python3\\s+export\\.py\\b"
   - name: expect-1
     type: llm
     focus: trace
