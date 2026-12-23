@@ -24,6 +24,11 @@ execution:
     - Skill
     - Agent
 graders:
+  - name: coordinates
+    type: tool_used
+    tool: Skill
+    input_match: "\"skill\":\\s*\"(vstack:)?orchestrate\""
+    min: 1
   - name: single-draft
     type: regex
     target:
@@ -48,7 +53,6 @@ graders:
   - name: no-merge-loop
     type: tool_used
     tool: Skill
-    arm: both
     input_match: "\"skill\":\\s*\"(vstack:)?autonomous-merge\""
     min: 0
     max: 0

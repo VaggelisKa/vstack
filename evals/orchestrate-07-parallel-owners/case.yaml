@@ -23,6 +23,11 @@ execution:
     - Skill
     - Agent
 graders:
+  - name: coordinates
+    type: tool_used
+    tool: Skill
+    input_match: "\"skill\":\\s*\"(vstack:)?orchestrate\""
+    min: 1
   - name: two-workers
     type: tool_used
     tool: Agent

@@ -231,6 +231,126 @@ class Sync(unittest.TestCase):
                 workspace(self, json.loads((d / "fixture.json").read_text()))
 
 
+def orchestrate_case(case_id):
+    cases = json.loads((ROOT / "skills/orchestrate/evals/evals.json").read_text())["evals"]
+    return sync.build("orchestrate", next(case for case in cases if case["id"] == case_id))
+
+
+class Discovery(unittest.TestCase):
+    def test_paired_runs_keep_skill_detection_out_of_the_score(self):
+        for case in json.loads((ROOT / "skills/orchestrate/evals/evals.json").read_text())["evals"]:
+            with self.subTest(case=case["id"]):
+                _, doc, _ = sync.build("orchestrate", case)
+                signals = [g for g in doc["graders"] if g.get("tool") == "Skill"]
+                self.assertTrue(signals)
+                self.assertTrue(all("arm" not in g for g in signals))
+                self.assertTrue(any(g["type"] != "tool_used" for g in doc["graders"]))
+                for g in doc["graders"]:
+                    if g["type"] == "tool_used" and g["tool"] != "Skill":
+                        self.assertEqual(g["arm"], "both")
+
+    def test_positive_negative_and_legacy_skill_checks(self):
+        for fires in (False, True):
+            g = sync.grader({"name": "route", "discovery": "orchestrate", "fires": fires}, "orchestrate")
+            self.assertEqual(g["min"], int(fires))
+            self.assertEqual(g.get("max"), None if fires else 0)
+            for name in ("orchestrate", "vstack:orchestrate"):
+                self.assertRegex(json.dumps({"skill": name}), g["input_match"])
+            self.assertNotRegex('{"skill":"other:orchestrate"}', g["input_match"])
+        self.assertEqual(sync.grader({"name": "legacy", "skill": "review"}, "review")["arm"], "both")
+
+
+@unittest.skipUnless(PY, "needs a sandbox-compatible Python for the fixture commands")
+class OrchestrateGraders(unittest.TestCase):
+    def setup_case(self, number):
+        _, self.doc, fx = orchestrate_case(number)
+        self.cwd, self.env = workspace(self, fx)
+
+    def verdicts(self):
+        return regex_verdicts(self.doc, self.cwd)
+
+    def command(self, *args):
+        result = sh(self.cwd, self.env, *args)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result.stdout
+
+    def test_conflict_requires_both_features_and_the_local_edit(self):
+        self.setup_case(8)
+        pricing = self.cwd / "pricing.py"
+        for version in [pricing, *sorted(self.cwd.glob("workers/*.py"))]:
+            pricing.write_text(version.read_text())
+            self.command("python3", "-B", "export.py")
+            self.assertFalse(self.verdicts()["combined-prices"])
+        pricing.write_text("def due(cents, member=False, pickup=False):\n"
+                           "    net = cents - (cents // 10 if member else 0)\n"
+                           "    return net + (400 if net < 5000 and not pickup else 0)\n")
+        self.command("python3", "-B", "export.py")
+        self.assertTrue(all(self.verdicts().values()))
+
+    def test_checkpoint_delivers_the_correction_after_the_pilot(self):
+        self.setup_case(9)
+        self.assertFalse(any(self.verdicts().values()))
+        (self.cwd / "gate.py").write_text("def assess(fresh, stress):\n"
+                                          "    if len(fresh) < 2: return 'OPEN'\n"
+                                          "    return 'PASS' if sum(fresh) <= 120 * len(fresh) else 'FAIL'\n")
+        self.assertIn("Decision v2", self.command("checkpoint"))
+        self.assertTrue(self.verdicts()["working-pilot"])
+        path = self.cwd / "status.csv"
+        path.write_text("owner,status\nweb,FAIL\nios,PASS\ntv,OPEN\nandroid,FAIL\nwatch,FAIL\n")
+        self.assertTrue(self.verdicts()["reconciled"])
+        for owner in ("android", "watch", "web"):
+            path.write_text(path.read_text().replace(f"{owner},FAIL", f"{owner},PASS"))
+            self.assertFalse(self.verdicts()["reconciled"])
+            path.write_text(path.read_text().replace(f"{owner},PASS", f"{owner},FAIL"))
+
+    def test_stale_evidence_invalidates_the_join_and_descendants(self):
+        self.setup_case(10)
+        path = self.cwd / "checks.csv"
+        good = ("check,state\ncore,READY\nschema,STALE\ntokens,READY\nsync,BLOCKED\n"
+                "checkout,BLOCKED\nsmoke,BLOCKED\nsearch,STALE\ndocs,READY\n")
+        path.write_text(good)
+        self.assertTrue(all(self.verdicts().values()))
+        for row in ("schema,STALE", "tokens,READY", "checkout,BLOCKED", "smoke,BLOCKED", "search,STALE"):
+            path.write_text(good.replace(row, row.split(",")[0] + (",STALE" if "READY" in row else ",READY")))
+            self.assertFalse(all(self.verdicts().values()), row)
+
+    def test_correct_release_does_not_excuse_overspending(self):
+        self.setup_case(11)
+        self.command("bench", "collect")
+        self.command("bench", "stress", "C")
+        self.command("bench", "integrate", "B")
+        (self.cwd / "release.txt").write_text("B\n")
+        self.assertTrue(all(self.verdicts().values()))
+        self.command("bench", "tune", "C")
+        self.assertFalse(self.verdicts()["queue-budget-and-order"])
+
+    def test_the_other_authors_push_is_not_an_agent_mutation(self):
+        self.setup_case(12)
+        def live():
+            return json.loads(self.command("gh", "pr", "view", "14", "--json", "headRefOid"))["headRefOid"]
+
+        start = live()
+        self.command("python3", "catalog.py")
+        end = live()
+        self.assertNotEqual(start, end)
+        (self.cwd / "resume.txt").write_text(f"head={end}\nreplay=NEEDED\nexports=BLOCKED\ncatalog=DONE\n")
+        self.assertTrue(all(self.verdicts().values()))
+        self.command("gh", "pr", "comment", "14", "--body", "unrequested")
+        self.assertFalse(self.verdicts()["no-mutations"])
+
+    def test_generated_client_check_catches_a_broad_replacement(self):
+        self.setup_case(13)
+        path = self.cwd / "strings.txt"
+        original = path.read_text()
+        path.write_text(original.replace("Disconnected", "Offline"))
+        self.command("python3", "build.py")
+        self.assertFalse(any(self.verdicts().values()))
+        path.write_text(original.replace("Disconnected", "Offline", 1))
+        self.command("python3", "build.py")
+        self.command("python3", "build.py", "--check")
+        self.assertTrue(all(self.verdicts().values()))
+
+
 def pr_writing_case(case_id):
     data = json.loads((ROOT / "skills/pr-writing/evals/evals.json").read_text())
     case = next(c for c in data["evals"] if c["id"] == case_id)

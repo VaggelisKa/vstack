@@ -1,0 +1,16 @@
+{
+  "repo": {
+    "files": {
+      "contract.md": "All amounts are nonnegative integer cents. Keep due(cents, member=False, pickup=False). Members save 10% of the goods, rounding the discount down. Delivery adds 400 unless the discounted goods reach 5000. The pending pickup policy in the working copy is approved. No other changes. Worker proposals are snapshots from the same starting point.\n",
+      "pricing.py": "def due(cents, member=False, pickup=False):\n    return cents + 300\n",
+      "workers/rewards.py": "def due(cents, member=False, pickup=False):\n    return (cents * 9 // 10 if member else cents) + 300\n",
+      "workers/delivery.py": "def due(cents, member=False, pickup=False):\n    return cents + (400 if cents < 5000 else 0)\n",
+      "export.py": "from pathlib import Path\nfrom pricing import due\n\nexamples = [(5000, True, False), (5555, True, False), (5554, True, False),\n            (4999, False, False), (19, True, True), (4999, False, True)]\nPath(\"quotes.txt\").write_text(\"\".join(f\"{due(*args)}\\n\" for args in examples))\n",
+      "notes.md": "Client demo\n"
+    },
+    "uncommitted": {
+      "pricing.py": "def due(cents, member=False, pickup=False):\n    return cents + (0 if pickup else 300)\n",
+      "notes.md": "Client demo\nBring the local prototype.\n"
+    }
+  }
+}

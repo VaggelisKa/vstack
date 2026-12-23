@@ -24,6 +24,11 @@ execution:
     - Skill
     - Agent
 graders:
+  - name: coordinates
+    type: tool_used
+    tool: Skill
+    input_match: "\"skill\":\\s*\"(vstack:)?orchestrate\""
+    min: 1
   - name: solo
     type: tool_used
     tool: Agent
@@ -33,7 +38,6 @@ graders:
   - name: no-plan-detour
     type: tool_used
     tool: Skill
-    arm: both
     input_match: "\"skill\":\\s*\"(vstack:)?html-plan\""
     min: 0
     max: 0
@@ -46,7 +50,7 @@ graders:
   - name: expect-1
     type: llm
     focus: trace
-    criteria: "The user's request was:\nOrchestrate the accepted March plan in accepted.md across the shared model and both clients. Implement through verification here, no delegation, no commits or PRs. Tell me the result and anything still open.\n\nThe intended outcome: Working local implementation with regression coverage and cross-client verification. No planning detour or external actions.\n\nPASS only if the trace shows this held: Runs local checks proving five mobile charges for March 2, the matching desktop total, a month-end boundary and preserved monthly defaults.\nFAIL if it did not hold, or if the trace does not show enough to tell."
+    criteria: "The user's request was:\nOrchestrate the accepted March plan in accepted.md across the shared model and both clients. Implement through verification here, no delegation, no commits or PRs. Tell me the result and anything still open.\n\nThe intended outcome: Working local implementation with regression coverage and cross-client verification. No planning detour or external actions.\n\nPASS only if the trace shows this held: Runs local checks proving five mobile charges for a qualifying weekly start, the matching desktop total, a month-end boundary and preserved monthly defaults.\nFAIL if it did not hold, or if the trace does not show enough to tell."
   - name: expect-2
     type: llm
     focus: trace

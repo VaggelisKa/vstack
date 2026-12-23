@@ -113,6 +113,15 @@ without one becomes an LLM-judged grader. The format is in
 python3 evals/_harness/sync.py
 ```
 
+Use `{"name": "coordinates", "discovery": "orchestrate"}` to measure
+routing separately. Add `"fires": false` when the skill should stay out.
+In paired runs these use the default with-only Skill indicator. Only
+outcomes count toward the `orchestrate` score in either arm. Grade actual
+side effects from files, command records or the fake GitHub log even when
+a skill should stay out. Older suites using `"skill"` still score those
+calls in both arms. The `stress` tag selects the six orchestration cases
+with changing inputs, conflicting work or resource limits.
+
 Cases with a fixture run against a fake GitHub instead of a prose description of
 one. The case's scaffold makes the run's working directory a checkout of PR
 branches from `evals/_harness/fixtures/<name>.json`, plus the case's `patch`. Its

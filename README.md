@@ -34,7 +34,7 @@ Each eval case runs the same prompt with and without vstack, against a fake GitH
 | `review` | 4 | 60% | 78% | +18 pts |
 | `remove-comments` | 2 | 88% | 100% | +12 pts |
 
-Not in this run yet: `orchestrate` (7 cases). Run them and regenerate this section (see [Evals](docs/contributing.md#evals)).
+Not in this run yet: `orchestrate` (13 cases). Run them and regenerate this section (see [Evals](docs/contributing.md#evals)).
 
 <sub>30 eval cases, 3 runs per arm, Claude Code 2.1.335, 2026-12-05; remove-comments rerun after its rewrite (same day). Score: share of a case's graders passed.</sub>
 <!-- evals:end -->

@@ -23,6 +23,7 @@ Each expectation becomes an llm grader over the trace unless a grader lists its 
     {"exists": "<glob>"}                     a file the run created ("absent": true for none)
     {"tool": "Read", "input": "<regex>", "min": 0, "max": 0}   tool calls, scored in both arms
     {"skill": "babysit", "fires": true}      the Skill tool was (or was not) called for vstack:<skill>
+    {"discovery": "orchestrate", "fires": true}  same signal, reported separately in with-without runs
     {"llm": "<criteria>", "focus": "trace"}  an extra llm grader; focus is trace, last_message, or
                                              {"source": "file", "path": ".vstack-eval/posted.md"} for every
                                              body the fake gh posted, in full
@@ -118,11 +119,16 @@ def grader(g, skill):
             out["min"] = 0
         if "input" in g:
             out["input_match"] = g["input"]
-    elif "skill" in g:
+    elif "skill" in g or "discovery" in g:
+        target = g["discovery"] if "discovery" in g else g["skill"]
         fires = g.get("fires", True)
         out = {"name": g["name"], "type": "tool_used", "tool": "Skill", "arm": "both",
-               "input_match": rf'"skill":\s*"(vstack:)?{g["skill"]}"',
+               "input_match": rf'"skill":\s*"(vstack:)?{target}"',
                "min": 1 if fires else 0, **({} if fires else {"max": 0})}
+        # Skill defaults to a with-only indicator in paired runs. Keep existing scored
+        # routing checks explicit for suites that still use the "skill" shorthand.
+        if "discovery" in g:
+            del out["arm"]
     elif "llm" in g:
         out = {"name": g["name"], "type": "llm", "criteria": g["llm"], "focus": g.get("focus", "trace")}
     else:
