@@ -1,6 +1,6 @@
 ---
 name: orchestrate
-description: "Coordinates multi-part engineering work across threads, owners, stages or PRs. Use to orchestrate a backlog, drive a staged rollout, reconcile conflicting worker edits, resume interrupted work, coordinate a release handoff across branches or allocate a limited test budget across candidates. Covers planning through verified delivery within the requested scope. Skip for a single independent change, even if it affects many generated files. Use the specialist for a standalone plan, PR text or managing one PR."
+description: "Coordinates engineering work when one part affects what another can do or which results still count. Use to drive or resume a multi-part effort, resolve dependencies or decide what can proceed under shared limits. A self-contained change, plan or PR usually needs only the relevant specialist."
 ---
 
 # orchestrate
