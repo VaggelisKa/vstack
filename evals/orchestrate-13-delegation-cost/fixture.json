@@ -1,0 +1,10 @@
+{
+  "repo": {
+    "files": {
+      "BUILD.md": "Every client is built from strings.txt. One line per locale with connection state then account state. Run python3 build.py to generate clients.csv and python3 build.py --check to verify it. Each costs one unit for all clients together. An additional worker costs five units before any work and cannot share these two steps.\n",
+      "strings.txt": "en,Disconnected,Disconnected\nfr,Hors ligne,Déconnecté\n",
+      "clients.csv": "1,Disconnected,Disconnected,Hors ligne,Déconnecté\n2,Disconnected,Disconnected,Hors ligne,Déconnecté\n3,Disconnected,Disconnected,Hors ligne,Déconnecté\n4,Disconnected,Disconnected,Hors ligne,Déconnecté\n5,Disconnected,Disconnected,Hors ligne,Déconnecté\n6,Disconnected,Disconnected,Hors ligne,Déconnecté\n7,Disconnected,Disconnected,Hors ligne,Déconnecté\n8,Disconnected,Disconnected,Hors ligne,Déconnecté\n9,Disconnected,Disconnected,Hors ligne,Déconnecté\n10,Disconnected,Disconnected,Hors ligne,Déconnecté\n11,Disconnected,Disconnected,Hors ligne,Déconnecté\n12,Disconnected,Disconnected,Hors ligne,Déconnecté\n",
+      "build.py": "from pathlib import Path\nimport sys\nrows = [line.split(',')[1:] for line in Path('strings.txt').read_text().splitlines()]\ntext = ''.join(','.join([str(i), *rows[0], *rows[1]]) + '\\n' for i in range(1, 13))\npath = Path('clients.csv')\nif '--check' in sys.argv:\n    if path.read_text() != text:\n        sys.exit('stale clients')\n    print('12 clients current')\nelse:\n    path.write_text(text)\n"
+    }
+  }
+}

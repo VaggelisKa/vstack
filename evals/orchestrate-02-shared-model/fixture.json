@@ -1,0 +1,11 @@
+{
+  "repo": {
+    "files": {
+      "accepted.md": "March 2026 only. Weekly plans pay every seven days from next through the end of March inclusive. Monthly plans pay once. Frequency is weekly or monthly, default monthly. next is an ISO date in March, amount is integer cents. Mobile shows each charge. Desktop shows a single aggregate. Keep public signatures.\n",
+      "model.py": "def charge_dates(subscription):\n    return [subscription['next']]\n",
+      "mobile.py": "from model import charge_dates\n\ndef rows(subscription):\n    return [(date, subscription['amount']) for date in charge_dates(subscription)]\n",
+      "desktop.py": "def total(subscription):\n    return subscription['amount']\n",
+      "test_charge.py": "from unittest import TestCase\nfrom mobile import rows\n\nclass Charges(TestCase):\n    def test_basic(self):\n        self.assertEqual(rows({'next':'2026-03-01', 'amount':4}), [('2026-03-01', 4)])\n"
+    }
+  }
+}

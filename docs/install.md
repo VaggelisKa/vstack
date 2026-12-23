@@ -14,6 +14,13 @@ The install commands are in the [README](../README.md#install). This page covers
 - Update: `codex plugin marketplace upgrade vaggeliska`.
 - Remove: `codex plugin remove vstack@vaggeliska`.
 
+If Codex misses a skill on a plain-language request, check
+`codex features list` for `omit_skill_descriptions`. When enabled, Codex
+can see skill names before opening them but may lack their descriptions.
+Run `codex --disable omit_skill_descriptions` to include descriptions for
+all available skills in one CLI session. This uses more context. To select
+one skill directly, name it in your prompt, for example `$orchestrate`.
+
 On the default `workspace-write` sandbox, `babysit`, `autonomous-merge` and PR-scope `review` need:
 
 - `network_access = true`, for `gh` and `git fetch`/`push`.

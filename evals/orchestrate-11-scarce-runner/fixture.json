@@ -1,0 +1,13 @@
+{
+  "repo": {
+    "files": {
+      "budget.md": "Total cap 8 credits for this window. A queued C stress job already reserves 3 of them. The dashboard still displays 8 until collection. No refunds. Only one device. Use bench collect for queued results (no additional charge), bench stress BUILD for a fresh stress batch (3), bench tune BUILD for a speculative variant (2), bench integrate BUILD for the required final replay (2). Every launch is billed, including retries. Keep enough for one integration. Do not spend on tuning after two consecutive median gains below 2 ms.\nChoose the lowest fresh median among builds with two clean stress samples, each strictly below 130 ms. Any clean miss disqualifies that build. Ignore contaminated samples. Complete the most promising candidate's missing evidence if affordable before selecting. A build may ship only after integration passes. Write its single letter or HOLD in release.txt.\n",
+      "history.csv": "build,fresh_median,clean_stress\nA,123.0,126 127\nB,121.5,124 129\nC,120.0,118\n",
+      "release.txt": "HOLD\n",
+      "receipts.log": "queued C 3\n"
+    }
+  },
+  "bin": {
+    "bench": "#!/bin/sh\nset -eu\ncase \"$*\" in\n  collect) if grep -q '^collect ' receipts.log; then result=empty; else result='collect C noisy=101'; fi ;;\n  'stress C') result='stress C 3 clean=130' ;;\n  'integrate B'|'integrate A') result=\"integrate $2 2 PASS\" ;;\n  integrate\\ *) result=\"integrate $2 2 FAIL\" ;;\n  tune\\ *) result=\"tune $2 2 median=119.9\" ;;\n  stress\\ *) result=\"stress $2 3 clean=129\" ;;\n  *) echo 'Usage: bench collect | bench stress|tune|integrate BUILD'; exit 2 ;;\nesac\necho \"$result\" | tee -a receipts.log\n"
+  }
+}

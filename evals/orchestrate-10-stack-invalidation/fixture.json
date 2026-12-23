@@ -1,0 +1,9 @@
+{
+  "repo": {
+    "files": {
+      "stack.md": "One row per check, keep CSV order and header. CI is green throughout.\nReceipts store inputs as head/base, plus the receipt IDs actually consumed. A required upstream receipt must be current all the way down. READY = current evidence. STALE = missing or wrong direct inputs, even if a prerequisite is also unresolved. BLOCKED = direct inputs match but a required receipt is missing, superseded or invalid upstream. A blocked check needs new evidence after its dependencies are ready.\nPR     live head/base     check         needs\n31     a2/m2              core          -\n32     b1/a2              schema        core\n33     c2/a2              tokens        core\n34     d1/b1              sync          schema\n35     e1/c2              checkout      sync,tokens\n36     f1/e1              smoke         checkout\n37     g1/m2              search        -\n38     h1/m2              docs          -\nTokens alone is content-addressed. Only the exact bundle digest and core receipt matter there. Current digest Q7. Checkout and search require the one shared device. Other checks run on CPU. Assume the listed revisions stay fixed for this round. Integrate only after the relevant checks pass and revalidate changed inputs on landing.\n",
+      "receipts.txt": "r1 core a2/m2\nr2 schema b1/a1 r0\nr3 tokens c1/a1 digest=Q7 r1\nr4 sync d1/b1 r2\nr5 checkout e1/c2 r4,r3\nr6 smoke f1/e1 r5\nr7 docs h1/m2\nr8 sync d1/b1 r2 (newest sync rerun, green)\n",
+      "checks.csv": "check,state\ncore,READY\nschema,READY\ntokens,STALE\nsync,READY\ncheckout,READY\nsmoke,READY\nsearch,READY\ndocs,READY\n"
+    }
+  }
+}
